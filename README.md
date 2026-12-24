@@ -4,9 +4,7 @@
 
 <p align="center"><a href="#install">Install</a> · <a href="#the-nine-skies">The nine skies</a> · <a href="#what-the-sky-tells-you">What it tells you</a> · <a href="#commands">Commands</a> · <a href="#deutsch">Deutsch</a></p>
 
-<p align="center"><a href="docs/film.mp4?raw=true"><img src="docs/film.jpg" alt="Download the film: the Claude Code window with New York behind it, next to the words A living sky for Claude Code" width="100%"></a></p>
-
-<p align="center"><a href="docs/film.mp4?raw=true">Download the film</a> (51 seconds, with sound, 9.6 MB)</p>
+https://github.com/user-attachments/assets/a5db62fa-7d9e-4484-a956-e9af54d29b4e
 
 ![Skybox behind a conversation: aurora over a frozen lake, a lit cabin, and two auroras as gauges](docs/nordpol.png)
 
