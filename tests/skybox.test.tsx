@@ -1,7 +1,7 @@
 import type { TestBody } from 'claude-code/testing'
 import { expect, test } from 'claude-code/testing'
 
-import { dials } from '../hooks/dials.js'
+import { dials, roughDials, roughOf } from '../hooks/dials.js'
 import { lookOf } from '../hooks/looks.js'
 import { type Readings, at, mainLimit, nextReset, readUsage, resetText, shaderValues } from '../hooks/readings.js'
 import { LANGS, type SceneId, contextLine, isTwelveIn, langOf, limitLine, pressLine } from '../hooks/words.js'
@@ -18,7 +18,7 @@ const LIMITS = [
 const CONTEXT = { tokens: 210_000, window: 1_000_000, percent: 21 }
 // The person has set auto-compact to 400k tokens.
 const USAGE = { startedAt: NOW, context: { ...CONTEXT, breakdown: { isAutoCompactEnabled: true, autoCompactThreshold: 400_000 } }, rateLimits: LIMITS }
-const IDS: readonly SceneId[] = ['nordpol', 'newyork', 'tokyo', 'malibu', 'fuji', 'teton']
+const IDS: readonly SceneId[] = ['nordpol', 'newyork', 'tokyo', 'malibu', 'fuji', 'teton', 'shanghai', 'rio', 'paris']
 const CALM = { isWorking: false, isAsking: false, isPacking: false, isFresh: false }
 const START = { cwd: '/', surface: 'desktop', isInteractive: true } as const
 const sky = (scene: string) => ({ plugin: 'skybox', component: 'Backdrop', requestId: 'sky', props: { plugin: 'skybox', scene: `skybox-${scene}`, glass: false } }) as const
@@ -59,6 +59,7 @@ function engine(on: Parameters<TestBody>[1], store: Record<string, unknown> = {}
     seen.toasts.push(String(e.text))
     return { value: undefined }
   })
+  on('session.measure', () => ({ changed: [] }) as never)
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   return seen
 }
@@ -134,6 +135,59 @@ test('stills with instruments stay under the size the engine takes, in every lan
       }
     }
   }
+})
+
+test('the still under a shader carries readings in tens, and stays the same string while a level is off by less than ten', () => {
+  const reading = (context: number, used: number): Readings => ({ context, free: 1000, fiveHour: { used, resetsAt: NOW + 95 * MINUTE }, week: { used: 31 } })
+  let rough = roughOf(reading(0, 0), NOW, DAY)
+  let changes = 0
+  for (let used = 0; used <= 1000; used++) {
+    const next = roughOf(reading(used / 10, used / 20), NOW, DAY, rough)
+    expect(Math.abs((next.context ?? -99) - used / 10) <= 10).toBe(true)
+    changes += JSON.stringify(next) === JSON.stringify(rough) ? 0 : 1
+    rough = next
+  }
+  // A thousand and one readings, sixteen new stills at the most.
+  expect(changes <= 16).toBe(true)
+  expect([rough.context, rough.limit, rough.reset]).toEqual([100, 50, '13:35'])
+  for (const id of IDS) {
+    for (const lang of LANGS) {
+      const drawing = roughDials(id, { context: 100, limit: 90, isWeek: false, reset: '12:59 PM' }, lang)
+      expect(drawing.length < 22_000).toBe(true)
+      expect(drawing.includes('NaN')).toBe(false)
+    }
+  }
+})
+
+test('a playing shader is not started over by its still, save after a great change or a long while', async ($, on) => {
+  const seen = engine(on)
+  await $.session.start(START)
+  await settle()
+  const source = async () => {
+    const ui = await $.ui.mount({ ...sky('fuji'), surface: 'desktop' })
+    const svg = await ui.find({ type: 'Svg' })
+    await ui.unmount()
+    return String(svg?.props.source)
+  }
+  const measure = (tokens: number, used: number) => $.session.measure({ context: { tokens, window: 1_000_000, percent: tokens / 10_000 }, rateLimits: [{ kind: 'five_hour', percentUsed: used, resetsAt: new Date(NOW + 133 * MINUTE).toISOString() }] } as never)
+  const first = await source()
+  expect(first.length < 131_072).toBe(true)
+  await measure(220_000, 66)
+  expect(await source() === first).toBe(true)
+  // Fourteen points more: that waits until ten minutes have passed.
+  await measure(268_000, 66)
+  expect(await source() === first).toBe(true)
+  seen.now = NOW + MINUTE
+  expect(await source() === first).toBe(true)
+  seen.now = NOW + 11 * MINUTE
+  const second = await source()
+  expect(second === first).toBe(false)
+  // The conversation was compacted: only the scene's own ending is waited for.
+  seen.now = NOW + 12 * MINUTE
+  await measure(30_000, 66)
+  expect(await source() === second).toBe(true)
+  seen.now += 13_000
+  expect(await source() === second).toBe(false)
 })
 
 test('a phone gets the still with the readings in words', async ($, on) => {

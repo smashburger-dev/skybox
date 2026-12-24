@@ -1,22 +1,27 @@
 import type { EngineInterface, Register } from 'claude-code'
 
-import { dials } from './dials.js'
+import { type Rough, dials, roughDials, roughOf } from './dials.js'
 import { backdropOf, lookOf, titleOf } from './looks.js'
 import { type Clock, type Mood, type Readings, at, mainLimit, nextReset, readUsage, shaderValues } from './readings.js'
 import * as fuji from './stills/fuji.js'
 import * as malibu from './stills/malibu.js'
 import * as newyork from './stills/newyork.js'
 import * as nordpol from './stills/nordpol.js'
+import * as paris from './stills/paris.js'
+import * as rio from './stills/rio.js'
+import * as shanghai from './stills/shanghai.js'
 import * as teton from './stills/teton.js'
 import * as tokyo from './stills/tokyo.js'
 import { ALTS, LANGS, type Lang, type SceneId, contextLine, isTwelveIn, langOf, limitLine, pressLine, wordsOf } from './words.js'
 
-const STILLS = { nordpol, newyork, tokyo, malibu, fuji, teton }
-const SCENES = ['nordpol', 'newyork', 'tokyo', 'malibu', 'fuji', 'teton'] as const satisfies readonly SceneId[]
+const STILLS = { nordpol, newyork, tokyo, malibu, fuji, teton, shanghai, rio, paris }
+const SCENES = ['nordpol', 'newyork', 'tokyo', 'malibu', 'fuji', 'teton', 'shanghai', 'rio', 'paris'] as const satisfies readonly SceneId[]
 // Other names a person may type for a scene.
 const NAMES: Record<string, SceneId> = {
   'north pole': 'nordpol', northpole: 'nordpol', polarlicht: 'nordpol', aurora: 'nordpol',
   'new york': 'newyork', nyc: 'newyork', ny: 'newyork', tokio: 'tokyo', tetons: 'teton', sakura: 'fuji',
+  schanghai: 'shanghai', sjanghai: 'shanghai', xangai: 'shanghai', pudong: 'shanghai', 'rio de janeiro': 'rio', sugarloaf: 'rio', zuckerhut: 'rio',
+  parigi: 'paris', parijs: 'paris', eiffel: 'paris', 'eiffel tower': 'paris', eiffelturm: 'paris',
 }
 const MODES = { on: 'on', an: 'on', off: 'off', aus: 'off', still: 'still', standbild: 'still' } as const
 type Mode = 'on' | 'off' | 'still'
@@ -34,12 +39,32 @@ const calm = (columns: number): string => {
 }
 const frame = (columns: number, drawing: string, over = ''): string =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${columns} 270" preserveAspectRatio="xMidYMid slice"><g shape-rendering="crispEdges">${drawing}</g>${calm(columns)}<g shape-rendering="crispEdges">${over}</g></svg>`
-// The still under a shader is one string for good: a new one would start the shader over. Only the scene in use has one.
-let still: { id: SceneId; svg: string } | undefined
-function stillOf(id: SceneId): string {
-  if (still?.id !== id) {
-    still = { id, svg: frame(432, STILLS[id].WIDE) }
+// The still under a shader. The app shows it alone when it stops the shader, and tells nobody: so it carries readings too. But a new
+// string starts a playing shader over. So they are in tens, and a new still waits until a great change has played out, and else a while.
+const SETTLE_MS = 12_000
+const REST_MS = 600_000
+let still: { id: SceneId; lang: Lang; rough: Rough; since: number; due?: number; svg: string } | undefined
+function stillOf(id: SceneId, now: number): string {
+  if (still === undefined || still.id !== id || still.lang !== lang) {
+    return draw(id, roughOf(readings, now, clock), now)
   }
+  const { rough, since } = still
+  const next = roughOf(readings, now, clock, rough)
+  if (JSON.stringify(next) === JSON.stringify(rough)) {
+    still.due = undefined
+    return still.svg
+  }
+  if (rough.context === undefined || rough.limit === undefined && next.limit !== undefined) {
+    return draw(id, next, now)
+  }
+  still.due ??= now
+  const isQuiet = preview === undefined && !mood.isPacking && !mood.isFresh && now - still.due >= SETTLE_MS
+  // Used up, filled again or compacted: then the old reading would be plainly wrong.
+  const isGreat = (next.limit === 100) !== (rough.limit === 100) || (next.limit ?? 0) < (rough.limit ?? 0) || (next.context ?? 0) < rough.context
+  return isQuiet && (isGreat || now - since >= REST_MS) ? draw(id, next, now) : still.svg
+}
+function draw(id: SceneId, rough: Rough, since: number): string {
+  still = { id, lang, rough, since, svg: frame(432, STILLS[id].WIDE, roughDials(id, rough, lang)) }
   return still.svg
 }
 
@@ -378,7 +403,7 @@ export const register: Register = on => {
       return <Svg source={source} alt={`${alt}. ${contextLine(seen(), lang)}. ${limitLine(seen(), now, lang, clock)}`} />
     }
     // Each file is named in its own element: the engine reads the names off the source.
-    const under = <Svg source={stillOf(id)} alt={alt} />
+    const under = <Svg source={stillOf(id, now)} alt={alt} />
     switch (id) {
       case 'nordpol':
         return <Shader module="./scenes/nordpol.ts" values={values}>{under}</Shader>
@@ -392,6 +417,12 @@ export const register: Register = on => {
         return <Shader module="./scenes/fuji.ts" values={values}>{under}</Shader>
       case 'teton':
         return <Shader module="./scenes/teton.ts" values={values}>{under}</Shader>
+      case 'shanghai':
+        return <Shader module="./scenes/shanghai.ts" values={values}>{under}</Shader>
+      case 'rio':
+        return <Shader module="./scenes/rio.ts" values={values}>{under}</Shader>
+      case 'paris':
+        return <Shader module="./scenes/paris.ts" values={values}>{under}</Shader>
     }
   })
 

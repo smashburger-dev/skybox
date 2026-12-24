@@ -4,6 +4,8 @@
 
 const NIGHT = vec3(0.012, 0.02, 0.06)
 const LOOP = 0
+// How many windows the instruments may cover.
+const INK = 0.58
 const SHADE = 0.5
 const SWAY = 1
 // How long the sleigh takes to cross the window, in seconds, and how long it stays away.
@@ -558,7 +560,7 @@ const PIX: Buffer = buffer({ scale: 0.5, filter: 'nearest' }, (p: Pixel): vec4 =
 // ---- what stands in front ---------
 
 // Stars, then snow in four depths, thinner over the words. A pointer parts the snow.
-const specks = shapes({ count: 1, instances: 900, draw: 'points', into: PIX, cover: 0.03 }, (v: number, i: number) => {
+const specks = shapes({ count: 1, instances: 900, draw: 'points', into: PIX, cover: 0.04 }, (v: number, i: number) => {
   const h = hash(vec2(i, 5))
   // A star: a pixel, or for one in a dozen a small cross.
   const spot = vec2(hash(vec2(i, 3)), HORIZON + 0.1 + (0.9 - HORIZON) * hash(vec2(i, 17)))

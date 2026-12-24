@@ -10,6 +10,7 @@ type Place = { x: number; wide: number; hem: number; side: 0 | 1 }
 type Pen = (color: string, points: Iterable<readonly [number, number]>, size?: number) => string
 
 const at = (value: number): number => Math.round(value * 2) / 2
+const short = (value: number): string => String(value).replace(/^(-?)0\./, '$1.')
 // Points on a grid of pixels, joined to runs along each row.
 const dots: Pen = (color, points, size = PX) => {
   const rows = new Map<number, Set<number>>()
@@ -20,7 +21,9 @@ const dots: Pen = (color, points, size = PX) => {
     }
     rows.set(at(y), row)
   }
+  // Each run starts from where the last one ended, which keeps the drawing small.
   let path = ''
+  let from: readonly [number, number] = [0, 0]
   for (const [y, row] of rows) {
     for (const x of row) {
       if (!row.has(x - PX)) {
@@ -28,7 +31,8 @@ const dots: Pen = (color, points, size = PX) => {
         while (row.has(end)) {
           end += PX
         }
-        path += `M${x} ${y}h${end - x}v${size}h-${end - x}z`
+        path += `m${short(x - from[0])} ${short(y - from[1])}h${short(end - x)}v${short(size)}h${short(x - end)}`
+        from = [x, y + size]
       }
     }
   }
@@ -37,11 +41,14 @@ const dots: Pen = (color, points, size = PX) => {
 
 function write(text: string, x: number, y: number, size: number): string {
   let path = ''
+  let from: readonly [number, number] = [0, 0]
   ;[...text].forEach((letter, index) => {
     LETTERS[letter]?.split(' ').forEach((row, line) => {
       for (const run of row.matchAll(/#+/g)) {
         const wide = run[0].length * size
-        path += `M${x + (index * 6 + run.index) * size} ${y + line * size}h${wide}v${size}h-${wide}z`
+        const spot = [x + (index * 6 + run.index) * size, y + line * size] as const
+        path += `m${short(spot[0] - from[0])} ${short(spot[1] - from[1])}h${short(wide)}v${short(size)}h${short(-wide)}`
+        from = [spot[0], spot[1] + size]
       }
     })
   })
@@ -56,6 +63,9 @@ const CALM: Record<SceneId, readonly [readonly [string, string], readonly [strin
   malibu: [['#ffc27a', '#d9704a'], ['#ff9aa0', '#b84a78']],
   fuji: [['#ffc4d8', '#e07aa4'], ['#d6c4ff', '#8c6cd8']],
   teton: [['#ffd896', '#d98b3a'], ['#9ad4ff', '#3d84c4']],
+  shanghai: [['#5cf0ac', '#12935f'], ['#ff7abf', '#b52674']],
+  rio: [['#a4ea62', '#3f8a2c'], ['#ffb84a', '#c8601c']],
+  paris: [['#ff9e9a', '#c9525c'], ['#ffd68c', '#c4833a']],
 }
 const GOLD = ['#ffd98a', '#dc8c3e'] as const
 const RED = ['#ff8a80', '#d63a4c'] as const
@@ -179,12 +189,121 @@ const flock: Dial = ({ x, wide, hem, side }, full, bright, deep) => {
   const size = side === 0 ? 1 : 0.5
   return dots(bright, here, size) + dots(deep, tips, size) + dots(deep, plan)
 }
-const DIALS: Record<SceneId, Dial> = { nordpol: curtain, newyork: flights, tokyo: speedometer, malibu: cloud, fuji: gusts, teton: flock }
+// A dragon that fills with light from its tail to its head; the two look at each other.
+const HEAD = ['gg..g......', '..gg.g.....', 'bbbbbbb....', 'bbbbwbbbbg.', 'bbbbbbbbbbg', 'bbbbbb.....', '.b..bbbb...', '..b....g...'] as const
+const dragon: Dial = ({ x, wide, hem, side }, full, bright, deep) => {
+  const lit: [number, number][] = []
+  const scales: [number, number][] = []
+  const dark: [number, number][] = []
+  const gold: [number, number][] = []
+  const eye: [number, number][] = []
+  const turned = (u: number, size: number): number => (side === 0 ? x + u : x + wide - u - size)
+  const long = wide - 8
+  const spine = (u: number): number => hem - 18 - 9 * Math.sin((u / long) * 9.6 - 1.8) * Math.min(1, 0.4 + u / long)
+  for (let u = 0; u < long; u += PX) {
+    const s = u / long
+    const half = 0.4 + 2 * Math.sin(Math.PI * Math.min(1, 0.05 + s * 0.78)) ** 0.8
+    // Where the body climbs it is as thick as where it lies.
+    const thick = half * Math.min(2, Math.hypot(1, spine(u + 0.5) - spine(u - 0.5)))
+    for (let d = -thick; d <= thick; d += PX) {
+      ;(s < full ? lit : dark).push([turned(u, PX), spine(u) + d])
+    }
+    if (s > 0.12 && s < full && Number.isInteger(u) && u % 2 === 0) {
+      scales.push([turned(u, 1), spine(u) - thick + 1], [turned(u + 1, 1), spine(u + 1)], [turned(u, 1), spine(u) + thick - 1])
+    }
+    // The crest along its back.
+    if (s > 0.1 && Number.isInteger(u) && u % 3 === 0) {
+      ;(s < full ? lit : dark).push([turned(u, PX), spine(u) - thick - 0.5], [turned(u + 0.5, PX), spine(u) - thick - 0.5], [turned(u, PX), spine(u) - thick - 1])
+    }
+  }
+  for (const s of [0, 1, 2]) {
+    ;(full > 0 ? lit : dark).push([turned(-s, PX), spine(0) - s], [turned(-s, PX), spine(0) + s / 2])
+  }
+  // Two legs, each with three claws.
+  for (const u of [0.3 * long, 0.66 * long]) {
+    for (const [a, b] of [[0, 2], [0.5, 3], [1, 4], [1, 5], [0, 5.5], [2, 5.5], [3, 5], [1, 6]] as const) {
+      gold.push([turned(u + a, 1), spine(u) + b])
+    }
+  }
+  HEAD.forEach((row, line) => [...row].forEach((mark, k) => {
+    for (const [a, b] of mark === '.' ? [] : [[0, 0], [0.5, 0], [0, 0.5], [0.5, 0.5]] as const) {
+      ;(mark === 'g' ? gold : mark === 'w' ? eye : full > 0.94 ? lit : dark).push([turned(long - 2 + k + a, PX), spine(long) - 4 + line + b])
+    }
+  }))
+  return dots(deep, dark).replace('<path', '<path fill-opacity=".5"') + dots(bright, lit) + dots(deep, scales, 1) + dots('#e0a040', gold, 1) + dots('#ffffff', eye)
+}
+// Ten paper kites in three heights, one for every tenth; outlines for those to come.
+const kites: Dial = ({ x, wide, hem, side }, full, bright, deep) => {
+  const paper: [number, number][] = []
+  const pale: [number, number][] = []
+  const sticks: [number, number][] = []
+  const plan: [number, number][] = []
+  for (let k = 0; k < 10; k++) {
+    const [a, b] = [Math.round(x + (k + 0.5) * 0.1 * wide), hem - 28 + 9 * ((k * 2 + side) % 3)]
+    const isHere = full * 10 > k
+    for (let j = -8; j <= 9; j++) {
+      const half = Math.floor(j < -1 ? 6 - (-1 - j) * 0.86 : 6 - (j + 1) * 0.6)
+      if (!isHere) {
+        plan.push([a - half / 2, b + j / 2], [a + half / 2, b + j / 2])
+        continue
+      }
+      for (let i = -half; i <= half; i++) {
+        paper.push([a + i / 2, b + j / 2])
+        if (j % 2 === 0 && i < half && (k % 3 === 0 ? i >= 0 === j > -2 : k % 3 === 1 ? Math.abs(i + 0.5) + Math.abs(j + 1) < 5 : i >= 0)) {
+          pale.push([a + i / 2, b + j / 2])
+        }
+      }
+    }
+    if (isHere) {
+      sticks.push([a - 2, b - 0.5], [a - 1, b - 0.5], [a, b - 0.5], [a + 1, b - 0.5], [a + 2, b - 0.5], [a, b - 3], [a, b - 2], [a, b + 1], [a, b + 2])
+      paper.push([a, b + 5], [a + 0.5, b + 5.5], [a + 1, b + 6], [a + 1.5, b + 6], [a + 0.5, b + 7], [a, b + 7.5], [a - 0.5, b + 8], [a, b + 8])
+    }
+  }
+  return dots(deep, plan).replace('<path', '<path fill-opacity=".7"') + dots(bright, paper) + dots('#fff0c8', pale, 1) + dots(deep, sticks)
+}
+// Five hot-air balloons, a fifth each: light rises in one after another.
+const balloons: Dial = ({ x, wide, hem, side }, full, bright, deep) => {
+  const lit: [number, number][] = []
+  const stripes: [number, number][] = []
+  const dark: [number, number][] = []
+  const basket: [number, number][] = []
+  const flame: [number, number][] = []
+  const r = Math.min(6, wide / 10 - 0.4)
+  for (let k = 0; k < 5; k++) {
+    const [a, b] = [Math.round(x + (k + 0.5) * 0.2 * wide), hem - 20 + ((k + side) % 2) * 6]
+    const far = Math.min(1, Math.max(0, full * 5 - k))
+    const low = Math.round(b + r * 1.35)
+    for (let j = -r; j <= low - b; j += PX) {
+      const half = j < 0 ? Math.sqrt(Math.max(0, r * r - j * j)) : r * Math.cos((j / (r * 1.35)) * 1.2)
+      const isLit = (low - b - j) / (r * 2.35) < far
+      for (let i = -half; i <= half; i += PX) {
+        ;(isLit ? lit : dark).push([a + i, b + j])
+      }
+      // Stripes in rows twice as high, which keeps the drawing small.
+      if (isLit && Number.isInteger(j + r) && half > 1.4) {
+        for (const lane of [-0.72, 0, 0.72]) {
+          for (let w = -half * 0.16; w <= half * 0.16 - PX; w += PX) {
+            stripes.push([a + lane * half + w, b + j])
+          }
+        }
+      }
+    }
+    if (far > 0) {
+      flame.push([a - 0.5, low + 1])
+    }
+    for (let i = -1.5; i <= 1; i += PX) {
+      basket.push([a + i, low + 2.5], [a + i, low + 3], [a + i, low + 3.5])
+    }
+  }
+  return dots('#141a30', dark).replace('<path', '<path fill-opacity=".8"') + dots(bright, lit) + dots(side === 0 ? '#fff0e8' : deep, stripes, 1) + dots('#ffe9a0', flame, 1) + dots('#6b4d3c', basket)
+}
 
-function instrument(id: SceneId, place: Place, level: number | undefined, name: string, lines: readonly string[]): string {
+const DIALS: Record<SceneId, Dial> = { nordpol: curtain, newyork: flights, tokyo: speedometer, malibu: cloud, fuji: gusts, teton: flock, shanghai: dragon, rio: kites, paris: balloons }
+
+function instrument(id: SceneId, place: Place, level: number | undefined, name: string, lines: readonly string[], about = ''): string {
   const { x, hem, side } = place
   const [bright, deep] = level !== undefined && level >= 89 ? RED : level !== undefined && level >= 72 ? GOLD : CALM[id][side]
-  const figure = level === undefined ? '-' : String(Math.round(level))
+  const figure = level === undefined ? '-' : about + String(Math.round(level))
   const top = hem + 7
   return (
     DIALS[id](place, (level ?? 0) / 100, bright, deep) +
@@ -205,4 +324,35 @@ export function dials(id: SceneId, given: Readings, now: number, isPhone: boolea
   const left: Place = isPhone ? { x: 13, wide: 48, hem: 54, side: 0 } : { x: 79, wide: 62, hem: 52, side: 0 }
   const right: Place = isPhone ? { x: 74, wide: 48, hem: 54, side: 1 } : { x: 355, wide: 66, hem: 52, side: 1 }
   return instrument(id, left, readings.context, context, free) + instrument(id, right, limit === undefined ? undefined : limit.used >= 100 ? 100 : Math.min(99, limit.used), isWeek ? weekWord : hours, [...reset, ...week])
+}
+
+/** What the still under a shader says: levels in tens, and when the limit begins anew. It holds until one is off by ten. */
+export type Rough = { context?: number; limit?: number; isWeek: boolean; reset?: string }
+export function roughOf(given: Readings, now: number, clock: Clock, last?: Rough): Rough {
+  const readings = readingsAt(given, now)
+  const { limit, isWeek } = mainLimit(readings)
+  const tens = (used: number | undefined, before: number | undefined): number | undefined => {
+    if (used === undefined || used >= 100) {
+      return used === undefined ? undefined : 100
+    }
+    return before !== undefined && before < 100 && Math.abs(used - before) < 10 ? before : Math.min(90, Math.round(used / 10) * 10)
+  }
+  const reset = limit?.resetsAt === undefined ? undefined : resetText(limit.resetsAt, now, clock).replace('.', '-').replace('/', '-')
+  return { context: tens(readings.context, last?.context), limit: tens(limit?.used, isWeek === last?.isWeek ? last.limit : undefined), isWeek, reset }
+}
+
+/**
+ * Both instruments one above the other at the left, for the still that stands in when the app stops a shader. That still cannot
+ * know what lies over it: there they are clear of a sidebar, of a pane at the right and of the conversation.
+ */
+export function roughDials(id: SceneId, { context, limit, isWeek, reset }: Rough, lang: Lang): string {
+  const [first, hours, , resetWord, weekWord] = LABELS[lang]
+  const about = (level: number | undefined): string => (level === undefined || level === 0 || level === 100 ? '' : '~')
+  // The left of a picture may be bright, so a little dusk lies behind the words.
+  const dusk = [44, 110].map((hem, n) => `<rect x="86" y="${hem + 3}" width="46" height="${n === 0 ? 24 : 28}" rx="6" fill="#140f24" fill-opacity="0.5"/>`).join('')
+  return (
+    dusk +
+    instrument(id, { x: 90, wide: 52, hem: 44, side: 0 }, context, first, [], about(context)) +
+    instrument(id, { x: 90, wide: 52, hem: 110, side: 1 }, limit, isWeek ? weekWord : hours, reset === undefined ? [] : [`${resetWord} ${reset}`], about(limit))
+  )
 }

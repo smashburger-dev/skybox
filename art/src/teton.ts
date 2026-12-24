@@ -5,6 +5,8 @@
 
 const NIGHT = vec3(0.014, 0.02, 0.05)
 const LOOP = 1
+// How many windows the instruments may cover.
+const INK = 0.18
 const SHADE = 0.62
 const SWAY = 0.6
 const HORIZON = 0.35
@@ -333,7 +335,7 @@ const herd = shapes({ count: 4, instances: 9, draw: 'strip', into: PIX, cover: 0
 // Three kinds of birds in one draw: a flock that swirls and never leaves, geese in a wedge that pass, and those that a press
 // startles out of the grass. A hundred and forty more rise when a limit is filled again. While the conversation is compacted
 // they and the flock draw one great lying eight together.
-const wings = shapes({ count: 4, instances: 240, draw: 'strip', into: PIX, cover: 0.18 }, (v: number, i: number) => {
+const wings = shapes({ count: 4, instances: 240, draw: 'strip', into: PIX, cover: 0.36 }, (v: number, i: number) => {
   const t = time + clocks().y * 0.5
   const h1 = hash(vec2(i, 101))
   const h2 = hash(vec2(i, 103))
@@ -389,7 +391,7 @@ const wings = shapes({ count: 4, instances: 240, draw: 'strip', into: PIX, cover
 const hueOf = (side: number): vec3 => vec3(mix(moonlit(side, tone(side, levelOf(side))), vec3(1, 0.72, 0.26), asking() * (0.4 + 0.4 * sin(time * 2.4))))
 // Each bird has its place in the formation. Those before the level are there, the next one is just catching up, and a faint
 // speck keeps each place that is still free.
-const flocks = shapes({ count: 4, instances: 30, draw: 'strip', into: PIX, cover: 0.07 }, (v: number, i: number) => {
+const flocks = shapes({ count: 4, instances: 30, draw: 'strip', into: PIX, cover: 0.12 }, (v: number, i: number) => {
   const side = i > 9.5 ? 1 : 0
   const n = i - side * 10
   const g = gauge(side > 0.5)

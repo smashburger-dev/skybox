@@ -3,7 +3,7 @@ import { type Clock, type Readings, at, mainLimit, resetText } from './readings.
 /** In the order the shaders number them. */
 export const LANGS = ['en', 'de', 'fr', 'es', 'it', 'pt', 'nl'] as const
 export type Lang = (typeof LANGS)[number]
-export type SceneId = 'nordpol' | 'newyork' | 'tokyo' | 'malibu' | 'fuji' | 'teton'
+export type SceneId = 'nordpol' | 'newyork' | 'tokyo' | 'malibu' | 'fuji' | 'teton' | 'shanghai' | 'rio' | 'paris'
 
 type Words = {
   context: string
@@ -88,6 +88,33 @@ export const ALTS: Record<SceneId, Record<Lang, string>> = {
     it: 'La catena del Teton nell’ultima luce in pixel art fine: bisonti nell’erba dorata, un vecchio fienile, un fiume e stormi di uccelli',
     pt: 'A cordilheira Teton na última luz em pixel art fino: bisões no capim dourado, um velho celeiro, um rio e bandos de aves',
     nl: 'De Tetons in het laatste licht in fijne pixelart: grazende bizons in goudkleurig gras, een oude schuur, een rivier en zwermen vogels',
+  },
+  shanghai: {
+    en: 'Shanghai at night in fine pixel art: the towers of Pudong over the river, the Oriental Pearl Tower, boats, and two dragons of light in the sky',
+    de: 'Shanghai bei Nacht in feinem Pixel-Art: die Türme von Pudong am Fluss, der Oriental Pearl Tower, Boote und zwei Drachen aus Licht am Himmel',
+    fr: 'Shanghai la nuit en pixel art fin : les tours de Pudong sur le fleuve, la Perle de l’Orient, des bateaux et deux dragons de lumière dans le ciel',
+    es: 'Shanghái de noche en pixel art fino: las torres de Pudong sobre el río, la Perla Oriental, barcos y dos dragones de luz en el cielo',
+    it: 'Shanghai di notte in pixel art fine: le torri di Pudong sul fiume, la Perla d’Oriente, barche e due draghi di luce nel cielo',
+    pt: 'Xangai à noite em pixel art fino: as torres de Pudong sobre o rio, a Pérola Oriental, barcos e dois dragões de luz no céu',
+    nl: 'Shanghai bij nacht in fijne pixelart: de torens van Pudong aan de rivier, de Oriental Pearl Tower, boten en twee draken van licht in de lucht',
+  },
+  rio: {
+    en: 'Rio de Janeiro at sunset in fine pixel art: Sugarloaf and its cable car, Christ on Corcovado, people playing ball on a beach, and paper kites',
+    de: 'Rio de Janeiro bei Sonnenuntergang in feinem Pixel-Art: der Zuckerhut mit seiner Seilbahn, Christus auf dem Corcovado, Ballspieler am Strand und Papierdrachen',
+    fr: 'Rio de Janeiro au coucher du soleil en pixel art fin : le Pain de Sucre et son téléphérique, le Christ sur le Corcovado, des joueurs de ballon sur une plage et des cerfs-volants',
+    es: 'Río de Janeiro al atardecer en pixel art fino: el Pan de Azúcar y su teleférico, el Cristo en el Corcovado, gente jugando a la pelota en la playa y cometas de papel',
+    it: 'Rio de Janeiro al tramonto in pixel art fine: il Pan di Zucchero e la sua funivia, il Cristo sul Corcovado, gente che gioca a palla in spiaggia e aquiloni di carta',
+    pt: 'Rio de Janeiro ao pôr do sol em pixel art fino: o Pão de Açúcar e seu bondinho, o Cristo no Corcovado, gente jogando bola na praia e pipas de papel',
+    nl: 'Rio de Janeiro bij zonsondergang in fijne pixelart: de Suikerbroodberg met zijn kabelbaan, Christus op de Corcovado, mensen met een bal op het strand en papieren vliegers',
+  },
+  paris: {
+    en: 'Paris at dusk in fine pixel art: the Eiffel Tower, a bridge with lamps over the Seine, the glass roof of the Grand Palais, a cat on the wall and hot-air balloons',
+    de: 'Paris in der Dämmerung in feinem Pixel-Art: der Eiffelturm, eine Brücke mit Laternen über der Seine, das Glasdach des Grand Palais, eine Katze auf der Mauer und Heißluftballons',
+    fr: 'Paris au crépuscule en pixel art fin : la tour Eiffel, un pont et ses lampadaires sur la Seine, la verrière du Grand Palais, un chat sur le parapet et des montgolfières',
+    es: 'París al anochecer en pixel art fino: la Torre Eiffel, un puente con farolas sobre el Sena, la cubierta de vidrio del Grand Palais, un gato en el pretil y globos aerostáticos',
+    it: 'Parigi al crepuscolo in pixel art fine: la Torre Eiffel, un ponte con lampioni sulla Senna, il tetto di vetro del Grand Palais, un gatto sul parapetto e mongolfiere',
+    pt: 'Paris ao anoitecer em pixel art fino: a Torre Eiffel, uma ponte com lampiões sobre o Sena, o teto de vidro do Grand Palais, um gato no parapeito e balões de ar quente',
+    nl: 'Parijs in de schemering in fijne pixelart: de Eiffeltoren, een brug met lantaarns over de Seine, het glazen dak van het Grand Palais, een kat op de muur en luchtballonnen',
   },
 }
 

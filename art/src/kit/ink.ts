@@ -20,8 +20,9 @@ const endless = (q: vec2, em: number): number => {
   }
   return light
 }
-// The instruments: each scene's own dial, and the words under it.
-const instruments = shapes({ count: 4, instances: 2, draw: 'strip', into: PIX, cover: 0.58 }, (v: number, i: number) => {
+// The instruments: each scene's own dial, and the words under it. INK is how many windows they may cover: 0.58 with a dial,
+// 0.18 for the words alone.
+const instruments = shapes({ count: 4, instances: 2, draw: 'strip', into: PIX, cover: INK }, (v: number, i: number) => {
   const g = gauge(i > 0.5)
   const wide = max(g.y - g.x, 1)
   // How near a pointer is, which brings out the finer print and the marks.
@@ -32,8 +33,17 @@ const instruments = shapes({ count: 4, instances: 2, draw: 'strip', into: PIX, c
     const u = (f.at.x - g.x) / wide
     near = max(near, smoothstep(-0.15, 0, u) * smoothstep(1.15, 1, u) * smoothstep(0.6, 0.66, f.at.y / size.y) * smoothstep(0.5, 0, f.gone) * smoothstep(0, 0.25, f.age))
   }
-  const low = vec2(g.x - 0.08 * wide - 8, g.z - 0.034 * size.y - emOf(g) * 1.12 - 80)
-  return { at: onto(corner(v, low, vec2(g.y + 0.08 * wide, size.y + 2))), a: g, b: vec4(i, near, time + clocks().y, mode) }
+  let low = vec2(g.x - 0.08 * wide - 8, g.z - 0.034 * size.y - emOf(g) * 1.12 - 80)
+  let high = vec2(g.y + 0.08 * wide, size.y + 2)
+  if (INK < 0.5) {
+    // Where the gauge is a thing of the scene itself only the words are left to draw, and the night behind them.
+    const em = floor(emOf(g) / CELL) * CELL
+    const foot = vec2(g.x + 2, g.z - 0.034 * size.y - em * 1.06)
+    const glow = i < 0.5 ? doneAt(0.25) : 0
+    low = max(low, foot - vec2(glow > 0.01 ? 1.8 * em : 0.95 * em, 108))
+    high = min(high, foot + vec2(max(4.4 * em, max(0.8 * em + 164, 216)) + 6, (glow > 0.01 ? 3.2 : 1.8) * em + 4))
+  }
+  return { at: onto(corner(v, low, high)), a: g, b: vec4(i, near, time + clocks().y, mode) }
 }, (p: Spot): vec4 => {
   const at = p.point
   const side = p.b.x > 0.5 ? 1 : 0

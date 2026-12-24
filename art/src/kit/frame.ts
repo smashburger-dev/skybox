@@ -7,23 +7,85 @@
 // used up: then all that moves by both stands still.
 // Texel 1, the conversation's column: its left and right edge in points, eased, so that all that hangs on it glides when the
 // sidebar opens or a pane is added. Before the first message the app names no message box; then a pinned sidebar is allowed for.
+// z: whether there is a message box. w: how much of the left a sidebar takes.
 // Texel 2, the great changes. x: how far the hush of a used-up limit has come, 0 to 1. y: seconds since the limit was filled again,
 // 99 for long ago. z: how far compacting has come, 0 to 1. w: seconds since it was done, -1 while it runs.
 // Texel 3, the two levels as they are drawn: they glide to what the mod sends. z: extra time for wind and snow, which work
 // alone does not hurry.
-// Texel 4. y: 1 when the window or the conversation has moved since the last frame.
+// Texel 4. y: 1 when the window or the conversation has moved since the last frame. z: what the mod sent for the turn, as it was
+// in the last frame. w: the turn, once that has come to rest.
 // Texels 5 to 7, the last three presses on the bare picture: where, and how many seconds ago, 99 for long ago. The app forgets a
 // press a second after it lifts, and may number the pointers anew before that; what a press sets off flies on for longer.
 // Texel 8, whoever keeps the pointer company: where they are, gliding after it, and how far they have come out, 0 to 1.
+// Texel 9, what covers the window beside the conversation, in points. x: the sidebar. y: the pane at the right. z: how wide the
+// message box was then, 0 before the first. w: how much of the left counts as taken now.
+// Texel 10, the message box as it was last seen. x: how far off the middle its sides leave it. y: seconds since it moved. z: its width. w: the
+// widest it was in this window.
 // A color by moonlight: dim, and nearly without a hue of its own.
 const moonlight = (c: vec3, h: number): vec3 => vec3(mix(c, dot(c, vec3(0.3, 0.55, 0.15)) * vec3(0.1, 0.165, 0.42) + c * 0.06, h))
 // How much of the hush is left at a place that wakes so many seconds after the limit was filled again.
 const hushOf = (turn: vec4, wait: number): number => turn.x * (turn.y > 9 ? 1 : 1 - smoothstep(wait, wait + 1.3, turn.y))
 // The rush after that: it swells, holds and dies away within seven seconds.
 const rushOf = (age: number): number => smoothstep(0.6, 1.8, age) * smoothstep(7, 4, age)
-const PULSE: Buffer = buffer({ size: [9, 1], float: 32 }, (p: Pixel): vec4 => {
+// The app says where the message box is, not what stands beside it. The box is centered in what is free, so its place tells the
+// sidebar less the pane: a sidebar alone, or a pane alone, but not both, for they cancel out. So what each takes is remembered,
+// and a move of the box is put down to the one that explains it. In doubt the free part is taken for smaller than it is: then an
+// instrument is smaller than it might be, but never lies under a panel.
+const SIDEBAR = 290
+const panelsAt = (off: number, box: number): vec2 => {
+  const side = SIDEBAR * min(box / 768, 1)
+  // A sidebar is never so narrow: then a pane takes away what is missing. One left of the middle leaves the sidebar unknown.
+  return abs(off) < 8 ? vec2(max(off, 0), max(-1 * off, 0)) : off > 0.62 * side ? vec2(off, 0) : vec2(max(side, off), max(side, off) - off)
+}
+const panels = (): vec4 => {
+  const was = PULSE.at(vec2(9, 0))
+  const seen = PULSE.at(vec2(10, 0))
+  const box = (composer.z - composer.x) * size.x
+  const off = (composer.x + composer.z - 1) * size.x
+  if (box <= 0.06 * size.x) {
+    const side = size.x > 1000 ? SIDEBAR : 0
+    return first || was.z < 1 ? vec4(side, 0, 0, side) : was
+  }
+  const rest = abs(off - seen.x) + abs(box - seen.z) > 1 ? 0 : seen.y
+  const plain = panelsAt(off, box)
+  const most = max(0.5 * (size.x - box + off), 0)
+  const d = off - was.x + was.y
+  let now = vec2(was.xy)
+  if (first || was.z < 1) {
+    now = vec2(plain)
+  } else if (fresh) {
+    // A new window size: the panels keep theirs. A very large window is drawn in larger points, and the box tells how much larger.
+    const k = box / was.z
+    now = vec2(abs(d) < 6 ? was.xy : abs(off - (was.x - was.y) * k) < 6 ? vec2(was.xy * k) : plain)
+  } else if (abs(d) > 2 && rest < 0.3) {
+    // Until the box has come to rest, only what makes the free part smaller counts.
+    return vec4(was.xyz, min(was.x + max(d, 0), most))
+  } else if (abs(d) > 2) {
+    // A box that grew or shrank tells whether room was won or lost. One at its full width does not. Then what takes back just what
+    // one of them took is that one shut; a shift as wide as a sidebar is a sidebar that opens, a small one a sidebar pulled wider.
+    const side = SIDEBAR * min(box / 768, 1)
+    const isSide = box > was.z + 2 ? d < 0 : box < was.z - 2 ? d > 0 : d < 0 ? was.x > 8 && abs(was.x + d) < 3
+      : was.y < 8 || abs(was.y - d) > 3 && (was.x < 8 ? d > 0.62 * side : d < 0.5 * side)
+    now = vec2(isSide ? vec2(was.x + d, was.y) : vec2(was.x, was.y - d))
+  }
+  const isFull = fresh || box > seen.w - 4
+  if (min(now.x, now.y) < 8 || isFull && abs(off) < 3) {
+    now = vec2(max(off, 0), max(-1 * off, 0))
+  }
+  // A box that is not at its full width fills what is free.
+  const left = isFull || abs(now.x - most) < 60 ? min(now.x, most) : most
+  return vec4(left, max(left - off, 0), abs(d) > 2 || rest > 0.3 || was.z < 1 ? box : was.z, left)
+}
+const PULSE: Buffer = buffer({ size: [11, 1], float: 32 }, (p: Pixel): vec4 => {
   const was = PULSE.at(p.cell)
   const turn = PULSE.at(vec2(2, 0))
+  if (p.cell.x > 9.5) {
+    const box = vec2((composer.x + composer.z - 1) * size.x, (composer.z - composer.x) * size.x)
+    return vec4(box.x, first || abs(box.x - was.x) + abs(box.y - was.z) > 1 ? 0 : min(was.y + dt, 9), box.y, first || fresh ? box.y : max(was.w, box.y))
+  }
+  if (p.cell.x > 8.5) {
+    return panels()
+  }
   if (p.cell.x > 7.5) {
     let at = vec2(was.xy)
     let here = 0
@@ -49,26 +111,31 @@ const PULSE: Buffer = buffer({ size: [9, 1], float: 32 }, (p: Pixel): vec4 => {
     return kept
   }
   if (p.cell.x > 3.5) {
-    const key = PULSE.at(vec2(1, 0)).x + 3.7 * PULSE.at(vec2(1, 0)).y + 7.1 * size.x + 13.3 * size.y
-    return vec4(key, first || abs(key - was.x) > 0.01 ? 1 : 0, 0, 1)
+    const key = PULSE.at(vec2(1, 0)).x + 3.7 * PULSE.at(vec2(1, 0)).y + 5.3 * PULSE.at(vec2(1, 0)).w + 7.1 * size.x + 13.3 * size.y
+    // The app lets every number glide to its new value. On its way from 3 to 1 the turn passes 2, which it never was.
+    const near = floor(live.pack + 0.5)
+    const isThere = first || abs(live.pack - near) < 0.12 && abs(live.pack - was.z) < 0.6 * dt + 0.001
+    return vec4(key, first || abs(key - was.x) > 0.01 ? 1 : 0, live.pack, isThere ? near : was.w)
   }
   if (p.cell.x > 2.5) {
     // A limit that is filled again stays full until its scene has begun to wake.
     const step = 45 * dt
-    const x = first || was.x < 0 || live.ctx < 0 ? live.ctx : live.pack > 0.5 && live.pack < 1.5 ? was.x : was.x + clamp(live.ctx - was.x, -step, step)
-    const y = first || was.y < 0 || live.five < 0 ? live.five : live.pack > 2.5 && (turn.y < 1.6 || turn.y > 14) ? was.y : was.y + clamp(live.five - was.y, -step, step)
+    const isMoving = abs(live.pack - PULSE.at(vec2(4, 0)).w) > 0.03
+    const x = first || was.x < 0 || live.ctx < 0 ? live.ctx : isMoving || live.pack > 0.5 && live.pack < 1.5 ? was.x : was.x + clamp(live.ctx - was.x, -step, step)
+    const y = first || was.y < 0 || live.five < 0 ? live.five : isMoving || live.pack > 2.5 && (turn.y < 1.6 || turn.y > 14) ? was.y : was.y + clamp(live.five - was.y, -step, step)
     return vec4(x, y, first ? 0 : was.z + dt * (1.6 * rushOf(turn.y) - hushOf(turn, 0)), 1)
   }
   if (p.cell.x > 1.5) {
-    const isPacking = live.pack > 0.5 && live.pack < 1.5
-    const isSpent = live.pack > 1.5 && live.pack < 2.5
-    const isNew = live.pack > 2.5
+    const pack = first ? live.pack : PULSE.at(vec2(4, 0)).w
+    const isPacking = pack > 0.5 && pack < 1.5
+    const isSpent = pack > 1.5 && pack < 2.5
+    const isNew = pack > 2.5
     if (first) {
       return vec4(isSpent ? 1 : 0, isNew ? 0 : 99, isPacking ? 1 : 0, isPacking ? -1 : 99)
     }
     const age = isNew && was.y > 14 ? 0 : min(was.y + dt, 99)
     return vec4(
-      isSpent ? min(was.x + dt / 4, 1) : age < 9 ? was.x : isNew ? 0 : max(was.x - dt / 2, 0),
+      isSpent ? min(was.x + dt / 4, 1) : age < 9 ? was.x : isNew || was.y < 9 ? 0 : max(was.x - dt / 2, 0),
       isSpent ? 99 : age,
       clamp(was.z + (isPacking ? dt / 0.8 : -1 * dt / 1.1), 0, 1),
       isPacking ? -1 : was.w < 0 ? 0 : min(was.w + dt, 99),
@@ -76,12 +143,12 @@ const PULSE: Buffer = buffer({ size: [9, 1], float: 32 }, (p: Pixel): vec4 => {
   }
   if (p.cell.x > 0.5) {
     const isKnown = composer.z - composer.x > 0.06
-    const side = size.x > 1000 ? 290 : 0
+    const side = size.x > 1000 ? SIDEBAR : 0
     const half = min(385, (size.x - side) * 0.36)
     const guess = vec2(0.5 * (size.x + side) - half, 0.5 * (size.x + side) + half)
     const goal = isKnown ? vec2(composer.xz * size.x) : was.z > 0.5 && !fresh ? vec2(was.xy) : guess
     const ease = first || fresh || was.z < 0.5 ? 1 : 1 - exp(-7 * dt)
-    return vec4(mix(was.xy, goal, vec2(ease)), isKnown || was.z > 0.5 && !fresh ? 1 : 0, 1)
+    return vec4(mix(was.xy, goal, vec2(ease)), isKnown || was.z > 0.5 && !fresh ? 1 : 0, mix(was.w, panels().w, ease))
   }
   // Nobody sets out while a limit is used up; once it is filled again somebody does at once.
   const isDone = was.x > 0.5 && busy() <= 0.5 && was.z > voyage() || turn.y > 2.4 && turn.y < 3 && was.z > voyage() ? 1 : 0
@@ -126,16 +193,11 @@ const doneAt = (wait: number): number => (turns().w < 0 ? 0 : exp(-sq((turns().w
 // The light that runs round it, as strong as it is at u.
 const lapAt = (u: number): number => 0.4 + 1.1 * exp(-5 * fract(time * 0.42 - u))
 const column = (): vec2 => PULSE.at(vec2(1, 0)).xy
-// The room around the column: the pane's left and right edge, its middle, and how far the margins are wide enough to use, 0 to 1.
-// The pane is centered on its column, so a column right of the middle tells of a sidebar. One left of it tells of a pane at the
-// right, and leaves the sidebar unknown: then only the column itself is sure to be in view.
+// The room around the column: the free part's left and right edge, its middle, and how far the margins are wide enough to use, 0 to 1.
 const room = (): vec4 => {
-  const c = column()
-  const mid = 0.5 * (c.x + c.y)
-  const isSplit = smoothstep(12, 40, 0.5 * size.x - mid)
-  const low = mix(max(2 * mid - size.x, 0), max(c.x - 14, 0), isSplit)
-  const high = mix(size.x, min(c.y + 14, size.x), isSplit)
-  return vec4(low, high, mid, smoothstep(190, 270, min(c.x - low, high - c.y)))
+  const c = PULSE.at(vec2(1, 0))
+  const high = c.x + c.y - c.w
+  return vec4(c.w, high, 0.5 * (c.x + c.y), smoothstep(190, 270, min(c.x - c.w, high - c.y)))
 }
 // The great lying eight that small things in the sky gather on while the conversation is compacted; u runs round it once.
 const knot = (u: number): vec2 => {

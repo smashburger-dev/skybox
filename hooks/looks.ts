@@ -113,6 +113,51 @@ const SEEDS: Record<SceneId, Seed> = {
     voice: 'triangle',
     notes: ['A4', 'C#5', 'E5', 'F#5', 'A5'],
   },
+  shanghai: {
+    title: 'Shanghai',
+    gray: ['#07121c', '#0c1a26', '#122331', '#152838', '#ecf6f6', '#bfd3d9', '#90a9b3'],
+    roles: ['#4fe3ae', '#a3dc84', '#f6c15c', '#ff7486', '#ff7ac0'],
+    glass: { blur: 16, tint: '#07111b', opacity: 0.62 },
+    bubble: ['#123442', '#2f6b78'],
+    // The river against the quay, the city as a low hum, and now and then the deep horn of a barge.
+    ambience: [
+      { wave: 'pink', drone: true, gain: 0.1, filter: { type: 'bandpass', hz: 520, to: 820 }, tremolo: { hz: 0.11, depth: 0.6 } },
+      { wave: 'brown', drone: true, gain: 0.2, filter: { type: 'lowpass', hz: 210 }, tremolo: { hz: 0.05, depth: 0.3 } },
+      { wave: 'triangle', notes: ['G2', 'D3'], scatter: 0.02, gain: 0.05, pan: 0.5, attack: 0.5, release: 3, filter: { type: 'lowpass', hz: 420 } },
+    ],
+    voice: 'bell',
+    notes: ['D5', 'E5', 'G5', 'A5', 'D6'],
+  },
+  rio: {
+    title: 'Rio de Janeiro',
+    gray: ['#161026', '#1e1633', '#261c3f', '#2b2047', '#fbf0ea', '#dccbd6', '#b09bb3'],
+    roles: ['#9be26a', '#5fd9a8', '#ffc24d', '#ff7a6b', '#c79bff'],
+    glass: { blur: 16, tint: '#140f22', opacity: 0.62 },
+    bubble: ['#3c2146', '#7d3f62'],
+    // Long waves on the sand, warm wind in the palms, crickets on the slope.
+    ambience: [
+      { wave: 'pink', drone: true, gain: 0.17, filter: { type: 'bandpass', hz: 420, to: 900 }, tremolo: { hz: 0.09, depth: 0.8 } },
+      { wave: 'brown', drone: true, gain: 0.16, filter: { type: 'lowpass', hz: 230 } },
+      { wave: 'sine', notes: ['B6', 'C#7'], scatter: 0.06, gain: 0.012, pan: -0.6, release: 0.3 },
+    ],
+    voice: 'triangle',
+    notes: ['G4', 'B4', 'D5', 'E5', 'A5'],
+  },
+  paris: {
+    title: 'Paris',
+    gray: ['#0f1526', '#161d31', '#1d253c', '#212a43', '#f6f0ef', '#cfcbd8', '#a2a0b5'],
+    roles: ['#f4d59a', '#8fd6a4', '#f0ab55', '#f2817c', '#a9b8ff'],
+    glass: { blur: 16, tint: '#0e1423', opacity: 0.62 },
+    bubble: ['#2e3048', '#77627a'],
+    // The river under the bridge, the evening traffic far off, and a church bell on the other bank.
+    ambience: [
+      { wave: 'pink', drone: true, gain: 0.11, filter: { type: 'bandpass', hz: 480, to: 740 }, tremolo: { hz: 0.08, depth: 0.5 } },
+      { wave: 'brown', drone: true, gain: 0.19, filter: { type: 'lowpass', hz: 200 }, tremolo: { hz: 0.04, depth: 0.3 } },
+      { wave: 'bell', notes: ['E4', 'B4'], scatter: 0.03, gain: 0.03, pan: -0.5, release: 3, filter: { type: 'lowpass', hz: 1400 } },
+    ],
+    voice: 'triangle',
+    notes: ['C5', 'E5', 'G5', 'A5', 'D6'],
+  },
 }
 
 function soundOf({ ambience, voice, notes }: Seed): Sound {

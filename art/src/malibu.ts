@@ -5,6 +5,8 @@
 
 const NIGHT = vec3(0.02, 0.014, 0.05)
 const LOOP = 0
+// How many windows the instruments may cover.
+const INK = 0.58
 const SHADE = 0.45
 const SWAY = 1.15
 const HORIZON = 0.42
@@ -624,7 +626,7 @@ const rings = shapes({ count: 4, instances: 3, draw: 'strip', into: PIX, cover: 
 })
 
 // While the conversation is compacted the plankton draws a lying eight on the sea.
-const plankton = shapes({ count: 1, instances: 640, draw: 'points', into: PIX, cover: 0.03 }, (v: number, i: number) => {
+const plankton = shapes({ count: 1, instances: 640, draw: 'points', into: PIX, cover: 0.04 }, (v: number, i: number) => {
   const own = hash(vec2(i, 3))
   const u = hash(vec2(i, 7)) + time * (0.03 + 0.03 * own)
   const mid = knot(0.25)

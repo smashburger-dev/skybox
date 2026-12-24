@@ -7,6 +7,8 @@
 
 const NIGHT = vec3(0.012, 0.01, 0.034)
 const LOOP = 0
+// How many windows the instruments may cover.
+const INK = 0.58
 const SHADE = 0.55
 const SWAY = 0.45
 const HORIZON = 0.33

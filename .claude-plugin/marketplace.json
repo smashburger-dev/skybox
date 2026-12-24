@@ -6,7 +6,7 @@
     {
       "name": "skybox",
       "source": "./",
-      "description": "Six living pixel-art skies behind Claude Code, with your context window and 5-hour limit in the scenery."
+      "description": "Nine living pixel-art skies behind Claude Code, with your context window and 5-hour limit in the scenery."
     }
   ]
 }

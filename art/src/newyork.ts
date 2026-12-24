@@ -5,6 +5,8 @@
 
 const NIGHT = vec3(0.012, 0.014, 0.04)
 const LOOP = 2
+// How many windows the instruments may cover.
+const INK = 0.58
 const SHADE = 0.5
 const SWAY = 0.55
 const HORIZON = 0.285
@@ -530,7 +532,7 @@ const river = shapes({ count: 4, instances: 3, draw: 'strip', into: PIX, cover: 
 // ---- what a press sets off ----------------------------------------------------------------------------------------
 
 // Fireworks: a press on the bare picture lets one go off there. Eight more celebrate a limit that is filled again.
-const fireworks = shapes({ count: 4, instances: 12, draw: 'strip', into: PIX, cover: 0.44 }, (v: number, i: number) => {
+const fireworks = shapes({ count: 4, instances: 12, draw: 'strip', into: PIX, cover: 0.5 }, (v: number, i: number) => {
   const f = press(min(i, 2))
   const m = corner(v, vec2(-170, -200), vec2(170, 170))
   if (i > 3.5) {
@@ -568,7 +570,7 @@ const fireworks = shapes({ count: 4, instances: 12, draw: 'strip', into: PIX, co
 
 // While the conversation is compacted a jet writes a lying eight into the evening, again and again: its smoke, puff by puff.
 const LAP = 0.13
-const smoke = shapes({ count: 1, instances: 900, draw: 'points', into: PIX, cover: 0.03 }, (v: number, i: number) => {
+const smoke = shapes({ count: 1, instances: 900, draw: 'points', into: PIX, cover: 0.06 }, (v: number, i: number) => {
   const own = vec2(hash(vec2(i, 3)) - 0.5, hash(vec2(i, 7)) - 0.5)
   const age = fract(time * LAP - i / 900)
   const on = packing() * smoothstep(1, 0.72, age) * smoothstep(0, 0.012, age)

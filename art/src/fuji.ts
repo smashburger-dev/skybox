@@ -5,6 +5,8 @@
 
 const NIGHT = vec3(0.014, 0.014, 0.046)
 const LOOP = 1
+// How many windows the instruments may cover.
+const INK = 0.18
 const SHADE = 0.44
 const SWAY = 0.6
 const HORIZON = 0.36
@@ -295,7 +297,7 @@ const grove = shapes({ count: 4, instances: 6, draw: 'strip', into: PIX, cover: 
 
 // Loose petals all over the picture. They part before a pointer. While the conversation is compacted they whirl round a lying
 // eight, and when a limit is filled again a storm of them blows through.
-const petals = shapes({ count: 1, instances: 640, draw: 'points', into: PIX, cover: 0.01 }, (v: number, i: number) => {
+const petals = shapes({ count: 1, instances: 640, draw: 'points', into: PIX, cover: 0.04 }, (v: number, i: number) => {
   const h1 = hash(vec2(i, 1))
   const h2 = hash(vec2(i, 2))
   const h3 = hash(vec2(i, 3))
@@ -356,7 +358,7 @@ const gustAt = (k: number, side: number, s: number, t: number): vec2 => {
   const y = f.z + (0.08 + 0.8 * lane) * f.w - r * (1 - cos(turn)) * (lane > 0.5 ? 1 : -1) + 0.17 * f.w * sin(back * 3.4 + k * 2.1) * back + 2.6 * sin(t * 0.8 - back * 3 + k * 1.7)
   return vec2(x, y)
 }
-const breeze = shapes({ count: 72, instances: 20, draw: 'strip', into: PIX, cover: 0.05 }, (v: number, i: number) => {
+const breeze = shapes({ count: 72, instances: 20, draw: 'strip', into: PIX, cover: 0.15 }, (v: number, i: number) => {
   const side = i > 9.5 ? 1 : 0
   const k = i - side * 10
   const far = blown(k, side)
@@ -375,7 +377,7 @@ const breeze = shapes({ count: 72, instances: 20, draw: 'strip', into: PIX, cove
   return vec4(mix(p.a.rgb, vec3(1), 0.12 + 0.3 * sq(u) + 0.4 * run) * on, on)
 })
 // The petals: a large one at the head of each gust and three small ones in its trail; a faint speck marks each tenth to come.
-const bloom = shapes({ count: 4, instances: 80, draw: 'strip', into: PIX, cover: 0.04 }, (v: number, i: number) => {
+const bloom = shapes({ count: 4, instances: 80, draw: 'strip', into: PIX, cover: 0.12 }, (v: number, i: number) => {
   const side = i > 39.5 ? 1 : 0
   const k = floor((i - side * 40) / 4)
   const j = mod(i, 4)

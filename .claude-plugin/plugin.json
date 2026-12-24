@@ -1,7 +1,7 @@
 {
   "name": "skybox",
-  "version": "1.2.2",
-  "description": "Six living pixel-art skies behind Claude Code. Your context window and your 5-hour limit are part of the scenery. Switch with /skybox.",
+  "version": "1.3.0",
+  "description": "Nine living pixel-art skies behind Claude Code. Your context window and your 5-hour limit are part of the scenery. Switch with /skybox.",
   "author": {
     "name": "Noa"
   },

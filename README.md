@@ -1,8 +1,8 @@
-<p align="center"><img src="docs/banner.png" alt="Skybox: North Pole, New York, Tokyo, Malibu, Mount Fuji and the Tetons in pixel art" width="100%"></p>
+<p align="center"><img src="docs/banner.png" alt="Skybox: North Pole, New York, Tokyo, Malibu, Mount Fuji, the Tetons, Shanghai, Rio de Janeiro and Paris in pixel art" width="100%"></p>
 
-<h3 align="center">Six living pixel-art skies behind Claude Code.<br>Your context window and your 5-hour limit are part of the scenery.</h3>
+<h3 align="center">Nine living pixel-art skies behind Claude Code.<br>Your context window and your 5-hour limit are part of the scenery.</h3>
 
-<p align="center"><a href="#install">Install</a> · <a href="#the-six-skies">The six skies</a> · <a href="#what-the-sky-tells-you">What it tells you</a> · <a href="#commands">Commands</a> · <a href="#deutsch">Deutsch</a></p>
+<p align="center"><a href="#install">Install</a> · <a href="#the-nine-skies">The nine skies</a> · <a href="#what-the-sky-tells-you">What it tells you</a> · <a href="#commands">Commands</a> · <a href="#deutsch">Deutsch</a></p>
 
 ![Skybox behind a conversation: aurora over a frozen lake, a lit cabin, and two auroras as gauges](docs/nordpol.png)
 
@@ -20,9 +20,9 @@ Answer `y` to add the marketplace, then choose a scope.
 
 In the desktop app, click **+** next to the prompt box, then **Plugins**, **Add marketplace** with `smashburger-dev/skybox`, then **Add plugin**.
 
-The scenes move in the desktop app and need a fast graphics chip, such as Apple silicon. A weak one shows a still. The mobile app gets a still with the same two gauges.
+Skybox needs a recent Claude Code. It is tested with 2.1.355; 2.1.325 is too old. The scenes move in the desktop app and need a fast graphics chip, such as Apple silicon. A weak one shows a still. The mobile app gets a still with the same two gauges.
 
-## The six skies
+## The nine skies
 
 ### North Pole · `/skybox nordpol`
 
@@ -77,11 +77,38 @@ Orange cranes and bluebirds fill two formations. Bison graze in the grass, and a
 ![The Tetons behind a German conversation](docs/teton.png)
 <img src="docs/dial-teton.png" width="100%" alt="The Teton gauges: two flocks of birds">
 
+### Shanghai · `/skybox shanghai`
+
+<img src="docs/ink-shanghai.png" width="100%" alt="">
+
+The towers of Pudong at night, seen across the river. Two dragons of light hang over them, jade for context and magenta for the 5-hour window, and fill from the tail to the head. Click for a drone show that forms another figure each time, or point at one of the big towers and its front starts to play.
+
+![Shanghai behind a conversation](docs/shanghai.png)
+<img src="docs/dial-shanghai.png" width="100%" alt="The Shanghai gauges: two dragons of light">
+
+### Rio de Janeiro · `/skybox rio`
+
+<img src="docs/ink-rio.png" width="100%" alt="">
+
+The sun sets behind Christ on Corcovado, and the cable car goes up to Sugarloaf. Friends on the beach keep a ball in the air. Each tenth of usage sends up another paper kite, green for context and orange for the 5-hour window. Click, and it is the last night of the year for a while, with fireworks over the bay.
+
+![Rio de Janeiro behind a conversation](docs/rio.png)
+<img src="docs/dial-rio.png" width="100%" alt="The Rio gauges: paper kites on strings">
+
+### Paris · `/skybox paris`
+
+<img src="docs/ink-paris.png" width="100%" alt="">
+
+The Seine at dusk, with the Eiffel Tower on the left and the glass roof of the Grand Palais on the right. Five hot-air balloons on each side light up one after another, pink for context and gold for the 5-hour window. A cat sits on the wall and a lit boat passes now and then. Click, and the tower glitters.
+
+![Paris behind a conversation](docs/paris.png)
+<img src="docs/dial-paris.png" width="100%" alt="The Paris gauges: hot-air balloons">
+
 ## When something big happens
 
 From left to right: the limit is used up, the limit is filled again, the conversation is being compacted.
 
-<img src="docs/moments.png" width="100%" alt="All six scenes in three states: dark with a used-up limit, waking up after the reset, and with an infinity sign during compaction">
+<img src="docs/moments.png" width="100%" alt="All nine scenes in three states: dark with a used-up limit, waking up after the reset, and with an infinity sign during compaction">
 
 | Scene | Limit used up | Filled again | Compacting |
 | --- | --- | --- | --- |
@@ -91,6 +118,9 @@ From left to right: the limit is used up, the limit is filled again, the convers
 | Malibu | The sun is down and the surf glows | The sun returns and dolphins jump | The tide draws back, plankton lights the sign on the water |
 | Mount Fuji | Full moon, and lanterns drift on the lake | The sun stands on the summit, petals storm | Petals fly the sign |
 | Tetons | The Milky Way, sleeping bison, fireflies | First light runs down the peaks and the birds take off | The flock flies the sign |
+| Shanghai | The towers go dark, their red beacons and the boats stay lit | Light climbs the Pearl Tower, then the screens come on | A dragon chases its tail along the sign |
+| Rio de Janeiro | A moonlit bay, the lights of the city, white kites | The sunset returns | Kites with long ribbons fly the sign |
+| Paris | Tower, bridge and glass roof go dark under a crescent moon | The lamps come on again and the tower's beam turns | Small balloons carry a string of lamps in the shape of the sign |
 
 <img src="docs/refill.gif" width="580" alt="New York wakes up after a blackout: light spreads through the city, then fireworks">
 
@@ -115,7 +145,7 @@ You don't have to wait for a limit to see this: `/skybox demo` plays all three.
 - **It fits the window.** The gauges move aside for the pinned sidebar and shrink in a narrow window.
 - **It keeps text readable.** The scene grows darker behind the conversation and stays bright around it.
 - **It speaks your language.** English, German, French, Spanish, Italian, Portuguese and Dutch. Claude Code's own language setting counts first, then the system's.
-- **It reacts to the pointer.** Stars come out, windows light up, plankton glows, petals dance and birds give way. A click sets off a shooting star, fireworks, rings of light or a small flock.
+- **It reacts to the pointer.** Stars come out, windows light up, plankton glows, petals dance and birds give way. A click sets off a shooting star, fireworks, a drone show, rings of light or a small flock.
 - **Click a gauge** to read its exact numbers.
 
 ## Commands
@@ -123,7 +153,7 @@ You don't have to wait for a limit to see this: `/skybox demo` plays all three.
 | Command | What it does |
 | --- | --- |
 | `/skybox` | Next scene |
-| `/skybox tokyo` | That scene: `nordpol`, `newyork`, `tokyo`, `malibu`, `fuji`, `teton` |
+| `/skybox tokyo` | That scene: `nordpol`, `newyork`, `tokyo`, `malibu`, `fuji`, `teton`, `shanghai`, `rio`, `paris` |
 | `/skybox demo` | Plays compaction, a used-up limit and its reset. `demo compact`, `demo limit` or `demo reset` plays one |
 | `/skybox still` | A still picture, with gauges that keep counting |
 | `/skybox off` | Your usual look |
@@ -145,7 +175,7 @@ cd art && bun build.mjs tokyo
 
 ## Deutsch
 
-Skybox legt sechs bewegte Pixel-Art-Himmel hinter Claude Code. Links oben steht, wie voll dein Kontext ist, rechts oben dein 5-Stunden-Limit. `/skybox` wechselt zur nächsten Szene (`/szene` geht auch), `/skybox standbild` hält das Bild an, `/skybox aus` schaltet es ab. Ist das Limit voll, wird es in der Szene Nacht, und rechts steht die Uhrzeit des Resets. Danach wacht sie wieder auf. `/skybox demo` zeigt das sofort. Die Beschriftung folgt der Sprache von Claude Code oder deines Systems.
+Skybox legt neun bewegte Pixel-Art-Himmel hinter Claude Code. Links oben steht, wie voll dein Kontext ist, rechts oben dein 5-Stunden-Limit. `/skybox` wechselt zur nächsten Szene (`/szene` geht auch), `/skybox standbild` hält das Bild an, `/skybox aus` schaltet es ab. Ist das Limit voll, wird es in der Szene Nacht, und rechts steht die Uhrzeit des Resets. Danach wacht sie wieder auf. `/skybox demo` zeigt das sofort. Die Beschriftung folgt der Sprache von Claude Code oder deines Systems.
 
 ## License
 
