@@ -1,0 +1,248 @@
+import type { TestBody } from 'claude-code/testing'
+import { expect, test } from 'claude-code/testing'
+
+import { dials } from '../hooks/dials.js'
+import { lookOf } from '../hooks/looks.js'
+import { type Readings, at, mainLimit, nextReset, readUsage, resetText, shaderValues } from '../hooks/readings.js'
+import { LANGS, type SceneId, contextLine, isTwelveIn, langOf, limitLine, pressLine } from '../hooks/words.js'
+
+// Noon where the test runs, so that every reset below falls on the same day everywhere.
+const NOW = new Date(2026, 11, 24, 12, 0).getTime()
+const MINUTE = 60_000
+const DAY = { isTwelve: false }
+const HALF_DAY = { isTwelve: true }
+const LIMITS = [
+  { kind: 'five_hour', percentUsed: 63, resetsAt: new Date(NOW + 133 * 60_000).toISOString() },
+  { kind: 'seven_day', percentUsed: 31 },
+]
+const CONTEXT = { tokens: 210_000, window: 1_000_000, percent: 21 }
+// The person has set auto-compact to 400k tokens.
+const USAGE = { startedAt: NOW, context: { ...CONTEXT, breakdown: { isAutoCompactEnabled: true, autoCompactThreshold: 400_000 } }, rateLimits: LIMITS }
+const IDS: readonly SceneId[] = ['nordpol', 'newyork', 'tokyo', 'malibu', 'fuji', 'teton']
+const CALM = { isWorking: false, isAsking: false, isPacking: false, isFresh: false }
+const START = { cwd: '/', surface: 'desktop', isInteractive: true } as const
+const sky = (scene: string) => ({ plugin: 'skybox', component: 'Backdrop', requestId: 'sky', props: { plugin: 'skybox', scene: `skybox-${scene}`, glass: false } }) as const
+
+/** Stands in for the engine beneath the mod, and keeps what the mod asked of it. */
+function engine(on: Parameters<TestBody>[1], store: Record<string, unknown> = {}, system: { language?: string; mac?: string; isTaken?: boolean } = {}) {
+  const seen = { commands: [] as string[], scenes: [] as string[], clears: 0, toasts: [] as string[], store, now: NOW, timers: [] as { ms: number; run: () => void }[] }
+  on('command.register', (_, e) => {
+    if (e.aliases !== undefined && system.isTaken === true) {
+      throw new Error('szene is taken')
+    }
+    seen.commands.push([e.name, ...(e.aliases ?? [])].join(' '))
+    return { value: { command: 'skybox' } }
+  })
+  on('theme.set', (_, e) => {
+    seen.scenes.push(String((e as { backdrop?: { scene?: string } }).backdrop?.scene))
+    return { value: { isDrawn: true, requestId: 'sky' } }
+  })
+  on('theme.clear', () => {
+    seen.clears++
+    return { value: { isDrawn: false, reason: 'cleared' } }
+  })
+  on('store.get', (_, e) => ({ value: store[e.key] }))
+  on('store.set', (_, e) => {
+    store[e.key] = e.value
+    return { value: undefined }
+  })
+  on('settings.read', () => ({ value: system.language === undefined ? {} : { language: system.language } }) as never)
+  on('env.get', () => ({ value: undefined }))
+  on('process.run', () => ({ value: { exitCode: 0, stdout: system.mac ?? '', stderr: '' } }) as never)
+  on('session.usage', () => ({ value: USAGE }) as never)
+  on('clock.now', () => ({ value: seen.now }))
+  // A timer waits until the test calls it.
+  on('clock.after', (_, e) => new Promise(done => seen.timers.push({ ms: e.ms, run: () => done({ value: undefined }) })))
+  on('clock.sleep', () => new Promise(() => {}))
+  on('clock.every', () => ({ value: undefined }))
+  on('ui.toast', (_, e) => {
+    seen.toasts.push(String(e.text))
+    return { value: undefined }
+  })
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  return seen
+}
+declare function setTimeout(run: () => void, ms: number): unknown
+const settle = () => new Promise<void>(done => setTimeout(done, 20))
+
+test('the context is full where auto-compact steps in, not at the end of the window', async ($, on) => {
+  engine(on)
+  await $.session.start(START)
+  await settle()
+  const ui = await $.ui.mount({ ...sky('nordpol'), surface: 'desktop' })
+  const shader = await ui.find({ type: 'Shader' })
+  expect(shader?.props.values).toEqual({ ctx: 53, five: 63, week: 31, free: 190, reset: 14 * 60 + 13, work: 0, pack: 0, lang: 0 })
+  await ui.unmount()
+})
+
+test('a timer waits for the reset, and the scene shows it for a while', async ($, on) => {
+  const seen = engine(on)
+  await $.session.start(START)
+  await settle()
+  const values = async () => {
+    const ui = await $.ui.mount({ ...sky('fuji'), surface: 'desktop' })
+    const shader = await ui.find({ type: 'Shader' })
+    await ui.unmount()
+    return shader?.props.values as Record<string, number>
+  }
+  expect(seen.timers.map(timer => timer.ms)).toEqual([133 * MINUTE + 500])
+  seen.now = NOW + 133 * MINUTE + 500
+  seen.timers[0]?.run()
+  await settle()
+  const fresh = await values()
+  expect([fresh['five'], fresh['pack'], fresh['reset']]).toEqual([0, 3, -10])
+  seen.timers[1]?.run()
+  await settle()
+  expect((await values())['pack']).toBe(0)
+})
+
+test('the preview shows made-up readings, and says so', async ($, on) => {
+  engine(on)
+  await $.session.start(START)
+  await settle()
+  const answer = await $.command.run({ command: 'skybox', args: 'demo limit' } as never)
+  await settle()
+  expect(String((answer as { text?: string }).text)).toMatch(/made-up/)
+  const ui = await $.ui.mount({ ...sky('tokyo'), surface: 'desktop' })
+  const shader = await ui.find({ type: 'Shader' })
+  expect((shader?.props.values as Record<string, number>)['pack']).toBe(2)
+  await ui.unmount()
+})
+
+test('with auto-compact off, the whole window counts', () => {
+  expect(readUsage({ context: CONTEXT, rateLimits: [] })).toEqual({ context: 21, free: 790_000 })
+})
+
+test('every scene plays a shader file of its own over its own still', async ($, on) => {
+  engine(on)
+  await $.session.start(START)
+  for (const id of IDS) {
+    const ui = await $.ui.mount({ ...sky(id), surface: 'desktop' })
+    const shader = await ui.find({ type: 'Shader' })
+    expect(String(shader?.props.module)).toMatch(new RegExp(`${id}\\.ts$`))
+    await ui.unmount()
+  }
+})
+
+test('stills with instruments stay under the size the engine takes, in every language', () => {
+  for (const id of IDS) {
+    for (const lang of LANGS) {
+      for (const isPhone of [true, false]) {
+        const drawing = dials(id, { context: 100, free: 1000, fiveHour: { used: 100, resetsAt: NOW + MINUTE }, week: { used: 99 } }, NOW, isPhone, lang, HALF_DAY)
+        expect(drawing.length < 22_000).toBe(true)
+        expect(drawing.includes('NaN')).toBe(false)
+      }
+    }
+  }
+})
+
+test('a phone gets the still with the readings in words', async ($, on) => {
+  engine(on, {}, { mac: '(\n    "de-DE"\n)' })
+  await $.session.start(START)
+  await settle()
+  const ui = await $.ui.mount({ ...sky('fuji'), surface: 'mobile' })
+  expect(await ui.find({ type: 'Shader' })).toBeUndefined()
+  const svg = await ui.find({ type: 'Svg' })
+  expect(String(svg?.props.alt)).toMatch(/Kontext: 53 % belegt, 190k Tokens frei.*63 %, Reset 14:13, Woche 31 %/)
+  expect(String(svg?.props.source).length < 131_072).toBe(true)
+  await ui.unmount()
+})
+
+test("Claude's own language setting comes before the system's", async ($, on) => {
+  const seen = engine(on, {}, { language: 'french', mac: '("de-DE")' })
+  await $.session.start(START)
+  await settle()
+  expect(seen.store['lang']).toBe('fr')
+})
+
+test('a language is known by any of its names, and an unknown one is English', () => {
+  expect(['de-DE', 'German', 'pt_BR.UTF-8', 'nl', 'ja-JP', 'C.UTF-8', undefined].map(langOf)).toEqual(['de', 'de', 'pt', 'nl', 'en', undefined, undefined])
+})
+
+test('the command changes the scene, stops it, and gives the app its own look back', async ($, on) => {
+  const seen = engine(on, { scene: 'tokyo' })
+  await $.session.start(START)
+  expect(seen.scenes).toEqual(['skybox-tokyo'])
+  await $.command.run({ command: 'skybox', args: 'nyc' } as never)
+  await $.command.run({ command: 'skybox', args: '' } as never)
+  expect(seen.scenes).toEqual(['skybox-tokyo', 'skybox-newyork', 'skybox-tokyo'])
+  await $.command.run({ command: 'skybox', args: 'constructor' } as never)
+  expect(seen.scenes.length).toBe(3)
+  await $.command.run({ command: 'skybox', args: 'aus' } as never)
+  expect([seen.clears, seen.store['mode']]).toEqual([1, 'off'])
+})
+
+test('it answers to /szene too, and gives way where another command holds that name', async ($, on) => {
+  const seen = engine(on)
+  await $.session.start(START)
+  expect(seen.commands).toEqual(['skybox', 'skybox szene'])
+})
+
+test('a taken /szene costs neither the scene nor /skybox', async ($, on) => {
+  const seen = engine(on, { scene: 'malibu' }, { isTaken: true })
+  await $.session.start(START)
+  expect([seen.commands, seen.scenes]).toEqual([['skybox'], ['skybox-malibu']])
+})
+
+test('switched off, it leaves the app its own look', async ($, on) => {
+  const seen = engine(on, { mode: 'off' })
+  await $.session.start(START)
+  expect(seen.scenes).toEqual([])
+})
+
+test('waiting for an answer shows before work, and packing before a limit', () => {
+  const spent: Readings = { fiveHour: { used: 100, resetsAt: NOW + 95 * MINUTE } }
+  const busy = { isWorking: true, isAsking: true, isPacking: true, isFresh: true }
+  expect(shaderValues({}, NOW, busy, 1, DAY)).toEqual({ ctx: -10, five: -10, week: -10, free: 0, reset: -10, work: -1, pack: 1, lang: 1 })
+  expect(shaderValues(spent, NOW, { ...busy, isPacking: false }, 0, DAY).pack).toBe(3)
+  expect(shaderValues(spent, NOW, CALM, 0, DAY).pack).toBe(2)
+  expect(shaderValues(spent, NOW, CALM, 0, DAY).reset).toBe(13 * 60 + 35)
+})
+
+test('99.6 percent is not used up', () => {
+  const values = shaderValues({ fiveHour: { used: 99.6 } }, NOW, CALM, 0, DAY)
+  expect([values.five, values.pack]).toEqual([99, 0])
+})
+
+test('a plan without a five-hour window shows its week, with a date while it is far away', () => {
+  const resetsAt = new Date(2026, 11, 28, 9, 0).getTime()
+  const readings: Readings = { week: { used: 41, resetsAt } }
+  expect(shaderValues(readings, NOW, CALM, 1, DAY)).toEqual({ ctx: -10, five: 41, week: -10, free: 0, reset: 2000 + 28 * 40 + 12, work: 0, pack: 0, lang: 15 })
+  expect(limitLine(readings, NOW, 'de', DAY)).toBe('Woche: 41 %, Reset 28.12')
+  expect(limitLine(readings, NOW, 'en', HALF_DAY)).toBe('Week: 41 %, resets at 12/28')
+})
+
+test('a week that is used up comes before five hours that are not', () => {
+  const full: Readings = { fiveHour: { used: 12, resetsAt: NOW + MINUTE }, week: { used: 100, resetsAt: NOW + 5 * MINUTE } }
+  expect(mainLimit(full)).toEqual({ limit: { used: 100, resetsAt: NOW + 5 * MINUTE }, isWeek: true })
+  expect(nextReset(full, NOW)).toBe(NOW + MINUTE)
+})
+
+test('a time reads as the system writes it', () => {
+  const evening = new Date(2026, 11, 24, 19, 5).getTime()
+  const midnight = new Date(2026, 11, 25, 0, 30).getTime()
+  expect([resetText(evening, NOW, DAY), resetText(evening, NOW, HALF_DAY), resetText(midnight, NOW, DAY), resetText(midnight, NOW, HALF_DAY)]).toEqual(['19:05', '7:05 PM', '00:30', '12:30 AM'])
+  // A window that ends a second before the minute.
+  expect(resetText(evening - 1000, NOW, DAY)).toBe('19:05')
+})
+
+test('the region says how many hours a clock has', () => {
+  expect(['de_DE', 'en_US', 'en-GB', 'en_US.UTF-8', 'en', 'C', undefined].map(isTwelveIn)).toEqual([false, true, false, true, undefined, undefined, undefined])
+})
+
+test('a window that has run out is empty again', () => {
+  expect(at({ fiveHour: { used: 97, resetsAt: NOW - 1 }, week: { used: 5 } }, NOW)).toEqual({ fiveHour: { used: 0 }, week: { used: 5 } })
+})
+
+test('a press on the upper sky tells the exact reading, one lower down nothing', () => {
+  const readings: Readings = readUsage({ context: CONTEXT, rateLimits: LIMITS } as never, 400_000)
+  expect(pressLine(readings, { x: 0.1, y: 0.2 }, NOW, 'de', DAY)).toBe(contextLine(readings, 'de'))
+  expect(pressLine(readings, { x: 0.9, y: 0.2 }, NOW, 'en', DAY)).toBe(limitLine(readings, NOW, 'en', DAY))
+  expect(pressLine(readings, { x: 0.9, y: 0.8 }, NOW, 'en', DAY)).toBeUndefined()
+})
+
+test('the app paints every look', () => {
+  for (const id of IDS) {
+    expect(lookOf(id).unpainted).toBeUndefined()
+  }
+})
