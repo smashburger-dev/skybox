@@ -531,24 +531,48 @@ const river = shapes({ count: 4, instances: 3, draw: 'strip', into: PIX, cover: 
 
 // ---- what a press sets off ----------------------------------------------------------------------------------------
 
-// Fireworks: a press on the bare picture lets one go off there. Eight more celebrate a limit that is filled again.
-const fireworks = shapes({ count: 4, instances: 12, draw: 'strip', into: PIX, cover: 0.5 }, (v: number, i: number) => {
-  const f = press(min(i, 2))
+// While the conversation is compacted a jet writes a lying eight into the evening, again and again: its smoke, puff by puff.
+const LAP = 0.13
+const smoke = shapes({ count: 1, instances: 900, draw: 'points', into: PIX, cover: 0.06 }, (v: number, i: number) => {
+  const own = vec2(hash(vec2(i, 3)) - 0.5, hash(vec2(i, 7)) - 0.5)
+  const age = fract(time * LAP - i / 900)
+  const on = packing() * smoothstep(1, 0.72, age) * smoothstep(0, 0.012, age)
+  // It rolls and spreads as it grows old, and all of it blows away when the work is done.
+  const at = vec2(knot(i / 900) + own * (3 + 26 * age + 160 * (1 - packing()) * (turns().w > -0.5 ? 1 : 0)) + vec2(9 * age, 5 * sin(i * 0.05 + time * 0.4) * age))
+  const lit = 0.35 + 0.65 * exp(-7 * age)
+  return { at: onto(snap(at)), size: age < 0.03 ? 1 : hash(vec2(i, 11)) > 0.6 ? 3 : 2, a: vec4(mix(vec3(0.5, 0.36, 0.52), vec3(1, 0.9, 0.86), lit), on * (0.35 + 0.5 * lit)), hide: on < 0.02 }
+}, (p: Spot): vec4 => vec4(p.a.rgb * p.a.a, p.a.a))
+// The jet writer and fireworks (a press lets one go off; eight more celebrate a limit that is filled again), in that order.
+const shows = shapes({ count: 4, instances: 13, draw: 'strip', into: PIX, cover: 0.51 }, (v: number, i: number) => {
+  if (i < 0.5) {
+    const at = knot(time * LAP + i)
+    const way = vec2(knot(time * LAP + 0.004) - at)
+    const m = corner(v, vec2(-26, -26), vec2(26, 26))
+    return { at: onto(vec2(at + m)), a: vec4(m, way / max(length(way), 0.001)), b: vec4(0), hide: packing() < 0.3 }
+  }
+  const k = i - 1
+  const f = press(min(k, 2))
   const m = corner(v, vec2(-170, -200), vec2(170, 170))
-  if (i > 3.5) {
+  if (k > 3.5) {
     // They rise beside the conversation first, then over all the river.
-    const k = i - 4
-    const age = turns().y - 2.4 - 0.62 * k - 0.3 * hash(vec2(k, 71))
-    const side = mod(k, 2) < 0.5 ? towerAt() + (hash(vec2(k, 73)) - 0.4) * 0.5 * size.y : bridgeAt() + (hash(vec2(k, 73)) - 0.3) * 0.6 * size.y
-    const spot = vec2(k > 4.5 ? mix(bridgeAt(), towerAt(), (k - 4) / 4) : side, size.y * (0.46 + 0.18 * hash(vec2(k, 79))))
-    return { at: onto(vec2(spot + m)), a: vec4(m, age, mod(k, 3)), hide: age < 0 || age > 1.7 }
+    const j = k - 4
+    const age = turns().y - 2.4 - 0.62 * j - 0.3 * hash(vec2(j, 71))
+    const side = mod(j, 2) < 0.5 ? towerAt() + (hash(vec2(j, 73)) - 0.4) * 0.5 * size.y : bridgeAt() + (hash(vec2(j, 73)) - 0.3) * 0.6 * size.y
+    const spot = vec2(j > 4.5 ? mix(bridgeAt(), towerAt(), (j - 4) / 4) : side, size.y * (0.46 + 0.18 * hash(vec2(j, 79))))
+    return { at: onto(vec2(spot + m)), a: vec4(m, age, mod(j, 3)), b: vec4(1, 0, 0, 0), hide: age < 0 || age > 1.7 }
   }
   return {
     at: onto(vec2(f.xy + m)),
     a: vec4(m, f.z, floor(hash(vec2(floor(f.xy / 7))) * 3)),
-    hide: i > 2.5 || f.z > 1.7,
+    b: vec4(1, 0, 0, 0),
+    hide: k > 2.5 || f.z > 1.7,
   }
 }, (p: Spot): vec4 => {
+  if (p.b.x < 0.5) {
+    const q = vec2(floor(dot(p.a.xy, p.a.zw) / CELL + 0.5), floor((p.a.y * p.a.z - p.a.x * p.a.w) / CELL + 0.5))
+    const plane = jet(q)
+    return vec4(plane.rgb * plane.w, plane.w)
+  }
   const age = p.a.z
   const q = vec2(p.a.x, p.a.y + 34 * age * age)
   const r = length(q)
@@ -568,26 +592,4 @@ const fireworks = shapes({ count: 4, instances: 12, draw: 'strip', into: PIX, co
   return vec4(light + vec3(1, 0.85, 0.6) * exp(-r / 16) * exp(-age * 6) * smoothstep(0, 0.12, age), 0)
 })
 
-// While the conversation is compacted a jet writes a lying eight into the evening, again and again: its smoke, puff by puff.
-const LAP = 0.13
-const smoke = shapes({ count: 1, instances: 900, draw: 'points', into: PIX, cover: 0.06 }, (v: number, i: number) => {
-  const own = vec2(hash(vec2(i, 3)) - 0.5, hash(vec2(i, 7)) - 0.5)
-  const age = fract(time * LAP - i / 900)
-  const on = packing() * smoothstep(1, 0.72, age) * smoothstep(0, 0.012, age)
-  // It rolls and spreads as it grows old, and all of it blows away when the work is done.
-  const at = vec2(knot(i / 900) + own * (3 + 26 * age + 160 * (1 - packing()) * (turns().w > -0.5 ? 1 : 0)) + vec2(9 * age, 5 * sin(i * 0.05 + time * 0.4) * age))
-  const lit = 0.35 + 0.65 * exp(-7 * age)
-  return { at: onto(snap(at)), size: age < 0.03 ? 1 : hash(vec2(i, 11)) > 0.6 ? 3 : 2, a: vec4(mix(vec3(0.5, 0.36, 0.52), vec3(1, 0.9, 0.86), lit), on * (0.35 + 0.5 * lit)), hide: on < 0.02 }
-}, (p: Spot): vec4 => vec4(p.a.rgb * p.a.a, p.a.a))
-const writer = shapes({ count: 4, draw: 'strip', into: PIX, cover: 0.01 }, (v: number, i: number) => {
-  const at = knot(time * LAP + i)
-  const way = vec2(knot(time * LAP + 0.004) - at)
-  const m = corner(v, vec2(-26, -26), vec2(26, 26))
-  return { at: onto(vec2(at + m)), a: vec4(m, way / max(length(way), 0.001)), hide: packing() < 0.3 }
-}, (p: Spot): vec4 => {
-  const q = vec2(floor(dot(p.a.xy, p.a.zw) / CELL + 0.5), floor((p.a.y * p.a.z - p.a.x * p.a.w) / CELL + 0.5))
-  const plane = jet(q)
-  return vec4(plane.rgb * plane.w, plane.w)
-})
-
-export default shader({ fps: 30, passes: [GLYPH, PAIRS, CITY, PULSE, BRIDGE, STAGE, PIX, river, smoke, writer, fireworks, instruments, PAINT, view] })
+export default shader({ fps: 30, passes: [GLYPH, PAIRS, CITY, PULSE, BRIDGE, STAGE, PIX, river, smoke, shows, instruments, PAINT, view] })

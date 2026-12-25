@@ -15,72 +15,6 @@ const live = values({ ctx: [-10, 100], five: [-10, 100], week: [-10, 100], free:
 const busy = (): number => max(live.work, 0)
 const asking = (): number => max(-1 * live.work, 0)
 
-// ---- letters ------------------------------------------------------------------------------------------------------
-
-// The large figures and the dash are a few strokes each, in hundredths of an em: a line as x0, y0, x1, y1, or an arc as
-// its center (x + 1000), radius, and start and sweep in steps of 15 degrees packed as (start + 24) * 32 + sweep.
-// The last 11 rows say where each figure's strokes start, and how many there are.
-const STROKES = table([
-  [1030, 70, 27, 780], [1030, 30, 27, 1164], [3, 30, 3, 70], [57, 30, 57, 70],
-  [34, 0, 34, 100], [14, 83, 34, 100], [1030, 72, 27, 718], [53, 58, 4, 0],
-  [4, 0, 57, 0], [1029, 75, 24, 592], [1029, 26, 26, 464], [43, 0, 43, 100],
-  [43, 100, 3, 30], [3, 30, 59, 30], [53, 100, 14, 100], [14, 100, 9, 56],
-  [1028, 32, 31, 497], [1030, 29, 28, 792], [4, 40, 34, 100], [3, 100, 57, 100],
-  [57, 100, 20, 0], [1030, 75, 23, 792], [1030, 26, 27, 792], [1030, 71, 28, 792],
-  [56, 60, 26, 0], [12, 50, 48, 50], [0, 4, 0, 0], [4, 2, 0, 0],
-  [6, 3, 0, 0], [9, 2, 0, 0], [11, 3, 0, 0], [14, 3, 0, 0],
-  [17, 2, 0, 0], [19, 2, 0, 0], [21, 2, 0, 0], [23, 2, 0, 0],
-  [25, 1, 0, 0],
-])
-const SPANS = 26
-// The small capitals, 5 by 7 pixels: four rows from the foot up, then three; five bits a row, the left pixel lowest.
-// In order: 0 1 2 3 4 5 6 7 8 9 - % : A B C D E F G H I K L M N P R S T U V W X
-const FONT = table([
-  [575022, 14897], [135310, 4292], [395327, 14896], [410158, 14896], [326920, 8586], [541230, 31791],
-  [509486, 14369], [266372, 32264], [476718, 14897], [999950, 14897], [458752, 0], [133945, 20072],
-  [4224, 132], [1033777, 14897], [509487, 15921], [34350, 14881], [575023, 15921], [492607, 31777],
-  [492577, 31777], [968238, 14881], [1033777, 17969], [135310, 14468], [103729, 17701], [33855, 1057],
-  [706097, 18293], [714545, 18035], [492577, 15921], [496945, 15921], [475663, 30753], [135300, 31876],
-  [575022, 17969], [574788, 17969], [710513, 17969], [141873, 17962],
-])
-// The words, four letters to a number, six bits each, 0 for none: WEEK, WOCHE, SEMAINE, SEMANA, SETTIMANA, RESET, FREE, FREI, LIBRE, LIBERI, LIVRE, OVER, CONTEXT, KONTEXT, CONTEXTE, CONTEXTO, CONTESTO, 5 HOURS, 5 STUNDEN, 5 HEURES, 5 HORAS, 5 ORE, 5 UUR, COMPACTING, KOMPAKTION, COMPACTAGE, COMPACTANDO, COMPATTANDO, COMPACTEREN.
-// After them, two rows a language say which of them it takes: context, hours, free, then reset, week, compacting.
-const WORDS = table([
-  [6104225, 0, 0], [5570657, 18, 0], [3773597, 75414, 0], [3773597, 922, 0], [7988381, 6874710, 14],
-  [4838556, 30, 0], [4794131, 0, 0], [5842707, 0, 0], [7402904, 18, 0], [4781464, 1436, 0],
-  [7472536, 18, 0], [7415809, 0, 0], [7970896, 125074, 0], [7970903, 125074, 0], [7970896, 4843666, 0],
-  [7970896, 387218, 0], [7970896, 386898, 0], [348166, 120607, 0], [7983110, 4789919, 26], [4804614, 7677727, 0],
-  [348166, 119708, 0], [7344134, 18, 0], [8253446, 28, 0], [7180368, 5891086, 1306], [7180375, 5891534, 1665],
-  [7180368, 3793934, 1172], [7180368, 3793934, 5210], [7180368, 3794830, 5210], [7180368, 4842510, 107676], [12, 17, 6],
-  [5, 0, 23], [13, 18, 7], [5, 1, 24], [14, 19, 8], [5, 2, 25],
-  [15, 20, 8], [5, 3, 26], [16, 21, 9], [5, 4, 27], [15, 20, 10],
-  [5, 3, 26], [12, 22, 11], [5, 0, 28],
-])
-const LEXICON = 29
-const DASH = 10
-const PERCENT = 11
-const COLON = 12
-const LETTER_K = 22
-const LETTER_A = 13
-const LETTER_M = 24
-const LETTER_P = 26
-const BLANK = 63
-
-// Every color there is, by ramp.
-const PALETTE = table([
-  [5, 4, 14], [10, 8, 25], [16, 13, 39], [23, 19, 55], [32, 26, 74],
-  [44, 35, 94], [59, 45, 116], [81, 57, 138], [111, 72, 156], [146, 89, 166],
-  [11, 14, 24], [18, 23, 37], [26, 33, 51], [37, 46, 69], [53, 65, 92],
-  [77, 91, 120], [114, 128, 156], [163, 174, 196], [223, 230, 242], [255, 255, 255],
-  [58, 15, 53], [106, 23, 80], [168, 34, 112], [230, 60, 147], [255, 119, 183],
-  [255, 185, 218], [8, 48, 63], [13, 85, 102], [22, 140, 155], [44, 200, 207],
-  [140, 240, 234], [58, 13, 24], [111, 20, 32], [179, 31, 42], [238, 59, 53],
-  [255, 122, 92], [90, 36, 20], [153, 66, 26], [216, 106, 34], [255, 152, 56],
-  [255, 196, 106], [51, 35, 31], [95, 66, 48], [150, 105, 63], [207, 157, 92],
-  [243, 208, 143], [255, 240, 205], [28, 90, 70], [70, 201, 138],
-])
-const COLORS = 49
-
 // The side of one pixel of the picture, in points: fine enough for a face in a window, large enough to see.
 const CELL = 2
 
@@ -116,55 +50,6 @@ const corner = (v: number, low: vec2, high: vec2): vec2 => vec2(v > 0.5 && v < 1
 const onto = (at: vec2): vec2 => vec2(at / size * 2 - 1)
 // The middle of the pixel a place falls in.
 const snap = (at: vec2): vec2 => vec2((floor(at / CELL) + 0.5) * CELL)
-
-// The large figures, four a row, three rows. A figure's cell runs from -0.2 to 0.8 em across and -0.21 to 1.21 em up.
-const GLYPH: Buffer = buffer({ size: [384, 408], once: true }, (p: Pixel): vec4 => {
-  const cell = vec2(p.uv.x * 4, p.uv.y * 3)
-  const id = floor(cell.x) + 4 * floor(cell.y)
-  const q = vec2(fract(cell.x) - 0.2, fract(cell.y) * 1.4167 - 0.2083)
-  const span = STROKES.at(SPANS + id)
-  let d = 1
-  for (let i = 0; i < 5; i++) {
-    if (i < span.y && id < 10.5) {
-      const s = STROKES.at(span.x + i)
-      if (s.x < 500) {
-        d = min(d, toLine(q, vec2(s.x * 0.01, s.y * 0.01), vec2(s.z * 0.01, s.w * 0.01)))
-      } else {
-        const v = vec2(q - vec2(s.x * 0.01 - 10, s.y * 0.01))
-        const r = s.z * 0.01
-        const half = mod(s.w, 32) * PI / 24
-        const w = turn2(v, -((floor(s.w / 32) - 24) * PI / 12 + half))
-        const a = abs(atan(w.y, w.x))
-        const end = vec2(r * cos(half), r * sin(half))
-        d = min(d, a < half ? abs(length(v) - r) : length(vec2(vec2(w.x, abs(w.y)) - end)))
-      }
-    }
-  }
-  return vec4(d * 3, 0, 0, 1)
-})
-// The distance to a figure's stroke, in ems and up to a third of one; q is in ems from its foot.
-const glyph = (id: number, q: vec2): number => {
-  const c = vec2(clamp(q.x + 0.2, 0.012, 0.988), clamp((q.y + 0.2083) / 1.4167, 0.012, 0.988))
-  return GLYPH.sample(vec2((mod(id, 4) + c.x) / 4, (floor(id / 4) + c.y) / 3), 0).x / 3
-}
-const digit = (n: number, place: number): number => mod(floor(n / pow(10, place) + 0.001), 10)
-const digits = (n: number): number => (n < 9.5 ? 1 : n < 99.5 ? 2 : n < 999.5 ? 3 : 4)
-// Whether a small capital has a pixel at x across and y up.
-const capital = (id: number, x: number, y: number): number => {
-  const rows = FONT.at(id)
-  const r = y > 3.5 ? y - 4 : y
-  const line = mod(floor((y > 3.5 ? rows.y : rows.x) / (r < 0.5 ? 1 : r < 1.5 ? 32 : r < 2.5 ? 1024 : 32768)), 32)
-  return x > 4.5 || x < -0.5 ? 0 : mod(floor(line / (x < 0.5 ? 1 : x < 1.5 ? 2 : x < 2.5 ? 4 : x < 3.5 ? 8 : 16)), 2)
-}
-// The letter at place j of a word of the person's language.
-const letter = (word: number, j: number): number => {
-  const row = WORDS.at(LEXICON + mod(floor(live.lang + 0.5), 7) * 2 + (word > 2.5 ? 1 : 0))
-  const at = mod(word, 3)
-  const w = WORDS.at(at < 0.5 ? row.x : at < 1.5 ? row.y : row.z)
-  const k = mod(j, 4)
-  const code = mod(floor((j < 3.5 ? w.x : j < 7.5 ? w.y : w.z) / (k < 0.5 ? 1 : k < 1.5 ? 64 : k < 2.5 ? 4096 : 262144)), 64)
-  return j < -0.5 || j > 11.5 || code < 0.5 ? BLANK : code - 1
-}
 
 // The signs' letters, 7 by 7 pixels, rows from the foot up, three rows to a number. They spell ramen, karaoke, hotel, Tokyo.
 const KANA = table([
@@ -829,6 +714,106 @@ const dial = (at: vec2, g: vec4, side: number, level: number, near: number, t: n
   return vec4(light + hue * 0.2 * exp(-abs(r - R) / 2.4) * (isScale ? 1 : 0.2), hide)
 }
 
+// ---- letters ------------------------------------------------------------------------------------------------------
+
+// The large figures and the dash are a few strokes each, in hundredths of an em: a line as x0, y0, x1, y1, or an arc as
+// its center (x + 1000), radius, and start and sweep in steps of 15 degrees packed as (start + 24) * 32 + sweep.
+// The last 11 rows say where each figure's strokes start, and how many there are.
+const STROKES = table([
+  [1030, 70, 27, 780], [1030, 30, 27, 1164], [3, 30, 3, 70], [57, 30, 57, 70],
+  [34, 0, 34, 100], [14, 83, 34, 100], [1030, 72, 27, 718], [53, 58, 4, 0],
+  [4, 0, 57, 0], [1029, 75, 24, 592], [1029, 26, 26, 464], [43, 0, 43, 100],
+  [43, 100, 3, 30], [3, 30, 59, 30], [53, 100, 14, 100], [14, 100, 9, 56],
+  [1028, 32, 31, 497], [1030, 29, 28, 792], [4, 40, 34, 100], [3, 100, 57, 100],
+  [57, 100, 20, 0], [1030, 75, 23, 792], [1030, 26, 27, 792], [1030, 71, 28, 792],
+  [56, 60, 26, 0], [12, 50, 48, 50], [0, 4, 0, 0], [4, 2, 0, 0],
+  [6, 3, 0, 0], [9, 2, 0, 0], [11, 3, 0, 0], [14, 3, 0, 0],
+  [17, 2, 0, 0], [19, 2, 0, 0], [21, 2, 0, 0], [23, 2, 0, 0],
+  [25, 1, 0, 0],
+])
+const SPANS = 26
+// The small capitals, 5 by 7 pixels: four rows from the foot up, then three; five bits a row, the left pixel lowest.
+// In order: 0 1 2 3 4 5 6 7 8 9 - % : A B C D E F G H I K L M N P R S T U V W X
+const FONT = table([
+  [575022, 14897], [135310, 4292], [395327, 14896], [410158, 14896], [326920, 8586], [541230, 31791],
+  [509486, 14369], [266372, 32264], [476718, 14897], [999950, 14897], [458752, 0], [133945, 20072],
+  [4224, 132], [1033777, 14897], [509487, 15921], [34350, 14881], [575023, 15921], [492607, 31777],
+  [492577, 31777], [968238, 14881], [1033777, 17969], [135310, 14468], [103729, 17701], [33855, 1057],
+  [706097, 18293], [714545, 18035], [492577, 15921], [496945, 15921], [475663, 30753], [135300, 31876],
+  [575022, 17969], [574788, 17969], [710513, 17969], [141873, 17962],
+])
+// The words, four letters to a number, six bits each, 0 for none: WEEK, WOCHE, SEMAINE, SEMANA, SETTIMANA, RESET, FREE, FREI, LIBRE, LIBERI, LIVRE, OVER, CONTEXT, KONTEXT, CONTEXTE, CONTEXTO, CONTESTO, 5 HOURS, 5 STUNDEN, 5 HEURES, 5 HORAS, 5 ORE, 5 UUR, COMPACTING, KOMPAKTION, COMPACTAGE, COMPACTANDO, COMPATTANDO, COMPACTEREN.
+// After them, two rows a language say which of them it takes: context, hours, free, then reset, week, compacting.
+const WORDS = table([
+  [6104225, 0, 0], [5570657, 18, 0], [3773597, 75414, 0], [3773597, 922, 0], [7988381, 6874710, 14],
+  [4838556, 30, 0], [4794131, 0, 0], [5842707, 0, 0], [7402904, 18, 0], [4781464, 1436, 0],
+  [7472536, 18, 0], [7415809, 0, 0], [7970896, 125074, 0], [7970903, 125074, 0], [7970896, 4843666, 0],
+  [7970896, 387218, 0], [7970896, 386898, 0], [348166, 120607, 0], [7983110, 4789919, 26], [4804614, 7677727, 0],
+  [348166, 119708, 0], [7344134, 18, 0], [8253446, 28, 0], [7180368, 5891086, 1306], [7180375, 5891534, 1665],
+  [7180368, 3793934, 1172], [7180368, 3793934, 5210], [7180368, 3794830, 5210], [7180368, 4842510, 107676], [12, 17, 6],
+  [5, 0, 23], [13, 18, 7], [5, 1, 24], [14, 19, 8], [5, 2, 25],
+  [15, 20, 8], [5, 3, 26], [16, 21, 9], [5, 4, 27], [15, 20, 10],
+  [5, 3, 26], [12, 22, 11], [5, 0, 28],
+])
+const LEXICON = 29
+const DASH = 10
+const PERCENT = 11
+const COLON = 12
+const LETTER_K = 22
+const LETTER_A = 13
+const LETTER_M = 24
+const LETTER_P = 26
+const BLANK = 63
+
+// The large figures, four a row, three rows. A figure's cell runs from -0.2 to 0.8 em across and -0.21 to 1.21 em up.
+const GLYPH: Buffer = buffer({ size: [384, 408], once: true }, (p: Pixel): vec4 => {
+  const cell = vec2(p.uv.x * 4, p.uv.y * 3)
+  const id = floor(cell.x) + 4 * floor(cell.y)
+  const q = vec2(fract(cell.x) - 0.2, fract(cell.y) * 1.4167 - 0.2083)
+  const span = STROKES.at(SPANS + id)
+  let d = 1
+  for (let i = 0; i < 5; i++) {
+    if (i < span.y && id < 10.5) {
+      const s = STROKES.at(span.x + i)
+      if (s.x < 500) {
+        d = min(d, toLine(q, vec2(s.x * 0.01, s.y * 0.01), vec2(s.z * 0.01, s.w * 0.01)))
+      } else {
+        const v = vec2(q - vec2(s.x * 0.01 - 10, s.y * 0.01))
+        const r = s.z * 0.01
+        const half = mod(s.w, 32) * PI / 24
+        const w = turn2(v, -((floor(s.w / 32) - 24) * PI / 12 + half))
+        const a = abs(atan(w.y, w.x))
+        const end = vec2(r * cos(half), r * sin(half))
+        d = min(d, a < half ? abs(length(v) - r) : length(vec2(vec2(w.x, abs(w.y)) - end)))
+      }
+    }
+  }
+  return vec4(d * 3, 0, 0, 1)
+})
+// The distance to a figure's stroke, in ems and up to a third of one; q is in ems from its foot.
+const glyph = (id: number, q: vec2): number => {
+  const c = vec2(clamp(q.x + 0.2, 0.012, 0.988), clamp((q.y + 0.2083) / 1.4167, 0.012, 0.988))
+  return GLYPH.sample(vec2((mod(id, 4) + c.x) / 4, (floor(id / 4) + c.y) / 3), 0).x / 3
+}
+const digit = (n: number, place: number): number => mod(floor(n / pow(10, place) + 0.001), 10)
+const digits = (n: number): number => (n < 9.5 ? 1 : n < 99.5 ? 2 : n < 999.5 ? 3 : 4)
+// Whether a small capital has a pixel at x across and y up.
+const capital = (id: number, x: number, y: number): number => {
+  const rows = FONT.at(id)
+  const r = y > 3.5 ? y - 4 : y
+  const line = mod(floor((y > 3.5 ? rows.y : rows.x) / (r < 0.5 ? 1 : r < 1.5 ? 32 : r < 2.5 ? 1024 : 32768)), 32)
+  return x > 4.5 || x < -0.5 ? 0 : mod(floor(line / (x < 0.5 ? 1 : x < 1.5 ? 2 : x < 2.5 ? 4 : x < 3.5 ? 8 : 16)), 2)
+}
+// The letter at place j of a word of the person's language.
+const letter = (word: number, j: number): number => {
+  const row = WORDS.at(LEXICON + mod(floor(live.lang + 0.5), 7) * 2 + (word > 2.5 ? 1 : 0))
+  const at = mod(word, 3)
+  const w = WORDS.at(at < 0.5 ? row.x : at < 1.5 ? row.y : row.z)
+  const k = mod(j, 4)
+  const code = mod(floor((j < 3.5 ? w.x : j < 7.5 ? w.y : w.z) / (k < 0.5 ? 1 : k < 1.5 ? 64 : k < 2.5 ? 4096 : 262144)), 64)
+  return j < -0.5 || j > 11.5 || code < 0.5 ? BLANK : code - 1
+}
+
 // ---- the instruments ------------------------------------------------------------------------------------------------
 
 // How large an instrument's figure is, in points.
@@ -987,6 +972,21 @@ const instruments = shapes({ count: 4, instances: 2, draw: 'strip', into: PIX, c
 
 // ---- painting -------------------------------------------------------------------------------------------------------
 
+// Every color there is, by ramp.
+const PALETTE = table([
+  [5, 4, 14], [10, 8, 25], [16, 13, 39], [23, 19, 55], [32, 26, 74],
+  [44, 35, 94], [59, 45, 116], [81, 57, 138], [111, 72, 156], [146, 89, 166],
+  [11, 14, 24], [18, 23, 37], [26, 33, 51], [37, 46, 69], [53, 65, 92],
+  [77, 91, 120], [114, 128, 156], [163, 174, 196], [223, 230, 242], [255, 255, 255],
+  [58, 15, 53], [106, 23, 80], [168, 34, 112], [230, 60, 147], [255, 119, 183],
+  [255, 185, 218], [8, 48, 63], [13, 85, 102], [22, 140, 155], [44, 200, 207],
+  [140, 240, 234], [58, 13, 24], [111, 20, 32], [179, 31, 42], [238, 59, 53],
+  [255, 122, 92], [90, 36, 20], [153, 66, 26], [216, 106, 34], [255, 152, 56],
+  [255, 196, 106], [51, 35, 31], [95, 66, 48], [150, 105, 63], [207, 157, 92],
+  [243, 208, 143], [255, 240, 205], [28, 90, 70], [70, 201, 138],
+])
+const COLORS = 49
+
 // How different two colors look.
 const apart = (a: vec3, b: vec3): number => {
   const d = vec3(a - b)
@@ -1055,122 +1055,118 @@ const view = picture((p: Pixel): vec4 => vec4(PAINT.at(vec2(floor(p.point / CELL
 
 // ---- neon signs ---------------------------------------------------------------------------------------------------
 
-// Six signs hang over the pavements, each upright and drawn on whole pixels: its place on the wall, its height, word and color.
-const signs = shapes({ count: 4, instances: 6, draw: 'strip', into: PIX, cover: 0.16 }, (v: number, i: number) => {
-  const isRight = mod(i, 2) > 0.5
-  const row = floor(i / 2)
-  const c = column()
-  const r = room()
-  const wide = isRight ? r.y - c.y : c.x - r.x
-  const dot1 = max(floor(size.y / 900 + 0.35), 1) * CELL
-  const step = row < 0.5 ? 0.32 : row < 1.5 ? 0.62 : 0.88
-  const off = r.w > 0.5 ? 0.5 * (c.y - c.x) + step * wide - 10 : (0.2 + 0.13 * row) * size.x + 8
-  const x = floor((r.z + (isRight ? off : -1 * off)) / CELL) * CELL
-  const y = floor(size.y * ((row < 0.5 ? 0.37 : row < 1.5 ? 0.335 : 0.3) + (isRight ? 0.045 : -0.015)) / CELL) * CELL
-  const word = mod(i * 5 + (isRight ? 1 : 0), 4)
-  const long = word < 1.5 ? 4 : word < 2.5 ? 3 : 2
-  return { at: onto(vec2(vec2(x, y) + corner(v, vec2(-12, -8), vec2(22, 46)) * dot1)), a: vec4(x, y, dot1, long), b: vec4(i, word, 0, 0) }
-}, (p: Spot): vec4 => {
-  const q = vec2(floor((p.point - p.a.xy) / p.a.z))
-  const long = p.a.w
-  const i = p.b.x
-  const word = floor(p.b.y + 0.5)
-  const tall = long * 9 + 1
-  const hue = i < 0.5 ? vec3(1, 0.24, 0.56) : i < 1.5 ? vec3(0.15, 0.9, 0.92) : i < 2.5 ? vec3(1, 0.62, 0.2) : i < 3.5 ? vec3(1, 0.2, 0.24) : i < 4.5 ? vec3(0.4, 0.95, 0.65) : vec3(1, 0.24, 0.62)
-  // Each sign goes out by itself, and strikes again with a surge. While the conversation is compacted they glow in turn.
-  const late = 1.2 + 0.38 * mod(i * 5, 6)
-  const hum = (0.9 + 0.1 * sin(time * 1.7 + i * 2) + 0.45 * packing() * sin(time * 3 - i * PI / 3)) * (1 - 0.85 * smoothstep(0.12 * i, 0.12 * i + 0.3, turns().x) * hushAt(late)) + 0.8 * crestAt(late) + 0.7 * nearAt(vec2(p.a.xy + vec2(10, 40)), 90)
-  const isIn = q.x >= 0 && q.x < 11 && q.y >= 0 && q.y < tall
-  if (!isIn) {
-    const d = length(vec2(max(max(-1 * q.x, q.x - 10), 0), max(max(-1 * q.y, q.y - tall + 1), 0)))
-    const isArm = q.x > 10 && q.x < 13 && (q.y === 3 || q.y === tall - 4)
-    return isArm ? vec4(0.05, 0.04, 0.08, 1) : vec4(hue * 0.24 * hum * exp(-d / 3.2), 0)
+// Six neon signs, cars and walkers on the road, and press rings, drawn in that order.
+const street = shapes({ count: 4, instances: 23, draw: 'strip', into: PIX, cover: 0.68 }, (v: number, i: number) => {
+  if (i < 5.5) {
+    const isRight = mod(i, 2) > 0.5
+    const row = floor(i / 2)
+    const c = column()
+    const r = room()
+    const wide = isRight ? r.y - c.y : c.x - r.x
+    const dot1 = max(floor(size.y / 900 + 0.35), 1) * CELL
+    const step = row < 0.5 ? 0.32 : row < 1.5 ? 0.62 : 0.88
+    const off = r.w > 0.5 ? 0.5 * (c.y - c.x) + step * wide - 10 : (0.2 + 0.13 * row) * size.x + 8
+    const x = floor((r.z + (isRight ? off : -1 * off)) / CELL) * CELL
+    const y = floor(size.y * ((row < 0.5 ? 0.37 : row < 1.5 ? 0.335 : 0.3) + (isRight ? 0.045 : -0.015)) / CELL) * CELL
+    const word = mod(i * 5 + (isRight ? 1 : 0), 4)
+    const long = word < 1.5 ? 4 : word < 2.5 ? 3 : 2
+    return { at: onto(vec2(vec2(x, y) + corner(v, vec2(-12, -8), vec2(22, 46)) * dot1)), a: vec4(x, y, dot1, long), b: vec4(i, word, 0, 0) }
   }
-  const isRim = q.x < 0.5 || q.x > 9.5 || q.y < 0.5 || q.y > tall - 1.5
-  // The letters run from the top down.
-  const down = tall - 2 - q.y
-  const n = floor(down / 9)
-  const id = SIGNS.at(word)
-  const k = n < 0.5 ? id.x : n < 1.5 ? id.y : n < 2.5 ? id.z : id.w
-  const gx = q.x - 2
-  const gy = 7 - mod(down, 9)
-  const isInk = inkAt(k, gx, gy) > 0.5
-  const isFull = mod(i, 3) < 0.5
-  const ink = vec3(mix(hue, vec3(1), 0.62))
-  return vec4(isRim ? hue * hum : isInk ? (isFull ? vec3(1, 0.97, 0.94) : ink) * hum : isFull ? hue * 0.42 * hum : hue * 0.07 + vec3(0.02, 0.016, 0.04), 1)
-})
-
-// ---- on the road --------------------------------------------------------------------------------------------------
-
-// The cars themselves, half dissolved by the long shutter, and people with umbrellas on the pavements.
-const traffic = shapes({ count: 4, instances: 14, draw: 'strip', into: PIX, cover: 0.32 }, (v: number, i: number) => {
-  const t = time + clocks().y
-  const isCar = i < 5.5
-  // Far cars come first, so that near ones cover them.
-  const car = carAt(i, t)
-  const own = hash(vec2(i, 21))
-  const side = mod(i, 2) > 0.5 ? 1 : -1
-  const walk = 2.7 + mod(own * 9 + (own > 0.5 ? 1 : -1) * time * 0.045 + 9, 6)
-  const z = isCar ? car.x : walk
-  const lat = isCar ? LANES.at(i) : side * (1.6 + 0.24 * hash(vec2(i, 4)))
-  const x = heart() + (lat / z + BEND * z) * size.y
-  const y = (HORIZON - 1 / z) * size.y
-  const unit = size.y / z
-  const m = corner(v, vec2(-0.2, -0.05), vec2(0.2, 0.32))
-  const o = snap(vec2(x, y))
-  return { at: onto(vec2(o + m * unit)), a: vec4(o, unit, isCar ? 1 : 0), b: vec4(isCar ? car.y : own, i, z, 0), hide: isCar && z < 1.9 }
-}, (p: Spot): vec4 => {
-  const q = vec2((p.point - p.a.xy) / p.a.z)
-  const pixel = CELL / p.a.z
-  if (p.a.w > 0.5) {
-    const i = floor(p.b.y + 0.5)
-    const isAway = p.b.x > 0
-    const isTaxi = i === 1 || i === 4
-    const a = abs(q.x)
-    const isBody = q.y > 0.025 && q.y < 0.105 && a < 0.118
-    const isCabin = q.y >= 0.105 && q.y < 0.17 && a < 0.098 - (q.y - 0.105) * 0.45
-    const isWheel = q.y > 0 && q.y <= 0.03 && a > 0.07 && a < 0.108
-    const isGlass = isCabin && q.y < 0.158 && a < 0.086 - (q.y - 0.105) * 0.45
-    const isLamp = abs(q.y - 0.078) < max(0.012, pixel * 0.6) && a > 0.074 && a < 0.112
-    const isTop = isTaxi && q.y >= 0.17 && q.y < 0.19 && a < 0.026
-    const isPlate = abs(q.y - 0.05) < 0.01 && a < 0.026
-    if (!(isBody || isCabin || isWheel || isTop)) {
-      const glow = exp(-length(vec2(a - 0.09, q.y - 0.078)) / 0.035)
-      return vec4((isAway ? vec3(1, 0.1, 0.08) : vec3(1, 0.88, 0.66)) * glow * 0.6 * smoothstep(0.32, 0.2, q.y) * smoothstep(0.2, 0.15, a), 0)
-    }
-    const paint = isTaxi ? vec3(0.16, 0.24, 0.5) : i < 2.5 ? vec3(0.17, 0.16, 0.22) : vec3(0.42, 0.42, 0.52)
-    const light = isLamp ? (isAway ? vec3(1.1, 0.12, 0.1) : vec3(1.2, 1.1, 0.9)) : isTop ? vec3(1, 0.8, 0.35) : isWheel ? vec3(0.02, 0.02, 0.035) : isGlass ? vec3(0.05, 0.055, 0.12) + vec3(0.16, 0.1, 0.2) * step2(0.14, q.y) : isPlate ? vec3(0.55, 0.6, 0.55) : paint * (q.y > 0.095 ? 1.5 : 0.8)
-    const cover = isLamp || isTop ? 1 : 0.74
-    return vec4(light * cover, cover)
+  if (i < 19.5) {
+    const k = i - 6
+    const t = time + clocks().y
+    const isCar = k < 5.5
+    // Far cars come first, so that near ones cover them.
+    const car = carAt(k, t)
+    const own = hash(vec2(k, 21))
+    const side = mod(k, 2) > 0.5 ? 1 : -1
+    const walk = 2.7 + mod(own * 9 + (own > 0.5 ? 1 : -1) * time * 0.045 + 9, 6)
+    const z = isCar ? car.x : walk
+    const lat = isCar ? LANES.at(k) : side * (1.6 + 0.24 * hash(vec2(k, 4)))
+    const x = heart() + (lat / z + BEND * z) * size.y
+    const y = (HORIZON - 1 / z) * size.y
+    const unit = size.y / z
+    const m = corner(v, vec2(-0.2, -0.05), vec2(0.2, 0.32))
+    const o = snap(vec2(x, y))
+    return { at: onto(vec2(o + m * unit)), a: vec4(o, unit, isCar ? 1 : 0), b: vec4(isCar ? car.y : own, k, z, 1), hide: isCar && z < 1.9 }
   }
-  // A walker: legs that step, a coat, and a clear umbrella that catches the neon.
-  const own = p.b.x
-  const x = floor(q.x / 0.0165 + 0.5)
-  const y = floor(q.y / 0.0165)
-  const step = sin(time * 5 + own * 40)
-  const isLeg = y >= 0 && y < 5 && (x === floor(step + 0.5) || x === -1 * floor(step + 0.5))
-  const isCoat = y >= 5 && y < 11 && abs(x) < (y < 8 ? 1.7 : 1.4)
-  const isHead = y >= 11 && y < 13 && abs(x) < 0.7
-  const dome = vec2(x * 0.9, (y - 13) * 1.5)
-  const isDome = y >= 13 && length(dome) < 5.4
-  const isStem = x === 2 && y > 8 && y < 14
-  const hue = own < 0.3 ? vec3(1, 0.35, 0.6) : own < 0.62 ? vec3(0.55, 0.85, 0.95) : own < 0.8 ? vec3(1, 0.75, 0.4) : vec3(0.75, 0.7, 0.95)
-  if (isDome) {
-    const isRib = abs(x) < 0.5 || y < 14
-    return vec4(hue * (isRib ? 0.75 : 0.36), isRib ? 1 : 0.72)
-  }
-  return isLeg || isCoat || isHead || isStem ? vec4(isHead ? vec3(0.42, 0.26, 0.22) : isStem ? vec3(0.4, 0.4, 0.5) : hue * (x > 0 ? 0.13 : 0.06) + vec3(0.016, 0.014, 0.03), 1) : vec4(0)
-})
-
-// ---- what a press sets off ----------------------------------------------------------------------------------------
-
-// Rings of neon that run out from a press, flat on the road and round in the air.
-const rings = shapes({ count: 4, instances: 3, draw: 'strip', into: PIX, cover: 0.2 }, (v: number, i: number) => {
-  const f = press(i)
+  const k = i - 20
+  const f = press(k)
   const flat = f.xy.y < HORIZON * size.y ? 0.36 : 1
   const m = corner(v, vec2(-170, -170), vec2(170, 170))
-  return { at: onto(vec2(f.xy + m * vec2(1, flat))), a: vec4(m, f.z, i), hide: f.z > 1.5 }
+  return { at: onto(vec2(f.xy + m * vec2(1, flat))), a: vec4(m, f.z, k), b: vec4(0, 0, 0, 2), hide: f.z > 1.5 }
 }, (p: Spot): vec4 => {
+  if (p.b.w < 0.5) {
+    const q = vec2(floor((p.point - p.a.xy) / p.a.z))
+    const long = p.a.w
+    const i = p.b.x
+    const word = floor(p.b.y + 0.5)
+    const tall = long * 9 + 1
+    const hue = i < 0.5 ? vec3(1, 0.24, 0.56) : i < 1.5 ? vec3(0.15, 0.9, 0.92) : i < 2.5 ? vec3(1, 0.62, 0.2) : i < 3.5 ? vec3(1, 0.2, 0.24) : i < 4.5 ? vec3(0.4, 0.95, 0.65) : vec3(1, 0.24, 0.62)
+    // Each sign goes out by itself, and strikes again with a surge. While the conversation is compacted they glow in turn.
+    const late = 1.2 + 0.38 * mod(i * 5, 6)
+    const hum = (0.9 + 0.1 * sin(time * 1.7 + i * 2) + 0.45 * packing() * sin(time * 3 - i * PI / 3)) * (1 - 0.85 * smoothstep(0.12 * i, 0.12 * i + 0.3, turns().x) * hushAt(late)) + 0.8 * crestAt(late) + 0.7 * nearAt(vec2(p.a.xy + vec2(10, 40)), 90)
+    const isIn = q.x >= 0 && q.x < 11 && q.y >= 0 && q.y < tall
+    if (!isIn) {
+      const d = length(vec2(max(max(-1 * q.x, q.x - 10), 0), max(max(-1 * q.y, q.y - tall + 1), 0)))
+      const isArm = q.x > 10 && q.x < 13 && (q.y === 3 || q.y === tall - 4)
+      return isArm ? vec4(0.05, 0.04, 0.08, 1) : vec4(hue * 0.24 * hum * exp(-d / 3.2), 0)
+    }
+    const isRim = q.x < 0.5 || q.x > 9.5 || q.y < 0.5 || q.y > tall - 1.5
+    // The letters run from the top down.
+    const down = tall - 2 - q.y
+    const n = floor(down / 9)
+    const id = SIGNS.at(word)
+    const k = n < 0.5 ? id.x : n < 1.5 ? id.y : n < 2.5 ? id.z : id.w
+    const gx = q.x - 2
+    const gy = 7 - mod(down, 9)
+    const isInk = inkAt(k, gx, gy) > 0.5
+    const isFull = mod(i, 3) < 0.5
+    const ink = vec3(mix(hue, vec3(1), 0.62))
+    return vec4(isRim ? hue * hum : isInk ? (isFull ? vec3(1, 0.97, 0.94) : ink) * hum : isFull ? hue * 0.42 * hum : hue * 0.07 + vec3(0.02, 0.016, 0.04), 1)
+  }
+  if (p.b.w < 1.5) {
+    const q = vec2((p.point - p.a.xy) / p.a.z)
+    const pixel = CELL / p.a.z
+    if (p.a.w > 0.5) {
+      const i = floor(p.b.y + 0.5)
+      const isAway = p.b.x > 0
+      const isTaxi = i === 1 || i === 4
+      const a = abs(q.x)
+      const isBody = q.y > 0.025 && q.y < 0.105 && a < 0.118
+      const isCabin = q.y >= 0.105 && q.y < 0.17 && a < 0.098 - (q.y - 0.105) * 0.45
+      const isWheel = q.y > 0 && q.y <= 0.03 && a > 0.07 && a < 0.108
+      const isGlass = isCabin && q.y < 0.158 && a < 0.086 - (q.y - 0.105) * 0.45
+      const isLamp = abs(q.y - 0.078) < max(0.012, pixel * 0.6) && a > 0.074 && a < 0.112
+      const isTop = isTaxi && q.y >= 0.17 && q.y < 0.19 && a < 0.026
+      const isPlate = abs(q.y - 0.05) < 0.01 && a < 0.026
+      if (!(isBody || isCabin || isWheel || isTop)) {
+        const glow = exp(-length(vec2(a - 0.09, q.y - 0.078)) / 0.035)
+        return vec4((isAway ? vec3(1, 0.1, 0.08) : vec3(1, 0.88, 0.66)) * glow * 0.6 * smoothstep(0.32, 0.2, q.y) * smoothstep(0.2, 0.15, a), 0)
+      }
+      const paint = isTaxi ? vec3(0.16, 0.24, 0.5) : i < 2.5 ? vec3(0.17, 0.16, 0.22) : vec3(0.42, 0.42, 0.52)
+      const light = isLamp ? (isAway ? vec3(1.1, 0.12, 0.1) : vec3(1.2, 1.1, 0.9)) : isTop ? vec3(1, 0.8, 0.35) : isWheel ? vec3(0.02, 0.02, 0.035) : isGlass ? vec3(0.05, 0.055, 0.12) + vec3(0.16, 0.1, 0.2) * step2(0.14, q.y) : isPlate ? vec3(0.55, 0.6, 0.55) : paint * (q.y > 0.095 ? 1.5 : 0.8)
+      const cover = isLamp || isTop ? 1 : 0.74
+      return vec4(light * cover, cover)
+    }
+    // A walker: legs that step, a coat, and a clear umbrella that catches the neon.
+    const own = p.b.x
+    const x = floor(q.x / 0.0165 + 0.5)
+    const y = floor(q.y / 0.0165)
+    const step = sin(time * 5 + own * 40)
+    const isLeg = y >= 0 && y < 5 && (x === floor(step + 0.5) || x === -1 * floor(step + 0.5))
+    const isCoat = y >= 5 && y < 11 && abs(x) < (y < 8 ? 1.7 : 1.4)
+    const isHead = y >= 11 && y < 13 && abs(x) < 0.7
+    const dome = vec2(x * 0.9, (y - 13) * 1.5)
+    const isDome = y >= 13 && length(dome) < 5.4
+    const isStem = x === 2 && y > 8 && y < 14
+    const hue = own < 0.3 ? vec3(1, 0.35, 0.6) : own < 0.62 ? vec3(0.55, 0.85, 0.95) : own < 0.8 ? vec3(1, 0.75, 0.4) : vec3(0.75, 0.7, 0.95)
+    if (isDome) {
+      const isRib = abs(x) < 0.5 || y < 14
+      return vec4(hue * (isRib ? 0.75 : 0.36), isRib ? 1 : 0.72)
+    }
+    return isLeg || isCoat || isHead || isStem ? vec4(isHead ? vec3(0.42, 0.26, 0.22) : isStem ? vec3(0.4, 0.4, 0.5) : hue * (x > 0 ? 0.13 : 0.06) + vec3(0.016, 0.014, 0.03), 1) : vec4(0)
+  }
   const r = length(p.a.xy)
   let light = vec3(0)
   for (let k = 0; k < 3; k++) {
@@ -1192,4 +1188,4 @@ const drones = shapes({ count: 1, instances: 260, draw: 'points', into: PIX, cov
   return { at: onto(snap(at)), size: lap > 0.9 ? 3 : 2, a: vec4(mix(vec3(1, 0.24, 0.6), vec3(0.2, 0.92, 0.98), 0.5 + 0.5 * sin(u * 2 * PI)) * min(0.35 + 0.8 * lap, 1) + vec3(0.7) * max(lap - 0.9, 0), 1), hide: up < 0.02 }
 }, (p: Spot): vec4 => vec4(p.a.rgb, 1))
 
-export default shader({ fps: 30, passes: [GLYPH, PAIRS, FAR, PULSE, STAGE, PIX, drones, signs, traffic, rings, instruments, PAINT, view] })
+export default shader({ fps: 30, passes: [GLYPH, PAIRS, FAR, PULSE, STAGE, PIX, drones, street, instruments, PAINT, view] })

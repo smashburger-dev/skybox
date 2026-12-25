@@ -15,73 +15,6 @@ const live = values({ ctx: [-10, 100], five: [-10, 100], week: [-10, 100], free:
 const busy = (): number => max(live.work, 0)
 const asking = (): number => max(-1 * live.work, 0)
 
-// ---- letters ------------------------------------------------------------------------------------------------------
-
-// The large figures and the dash are a few strokes each, in hundredths of an em: a line as x0, y0, x1, y1, or an arc as
-// its center (x + 1000), radius, and start and sweep in steps of 15 degrees packed as (start + 24) * 32 + sweep.
-// The last 11 rows say where each figure's strokes start, and how many there are.
-const STROKES = table([
-  [1030, 70, 27, 780], [1030, 30, 27, 1164], [3, 30, 3, 70], [57, 30, 57, 70],
-  [34, 0, 34, 100], [14, 83, 34, 100], [1030, 72, 27, 718], [53, 58, 4, 0],
-  [4, 0, 57, 0], [1029, 75, 24, 592], [1029, 26, 26, 464], [43, 0, 43, 100],
-  [43, 100, 3, 30], [3, 30, 59, 30], [53, 100, 14, 100], [14, 100, 9, 56],
-  [1028, 32, 31, 497], [1030, 29, 28, 792], [4, 40, 34, 100], [3, 100, 57, 100],
-  [57, 100, 20, 0], [1030, 75, 23, 792], [1030, 26, 27, 792], [1030, 71, 28, 792],
-  [56, 60, 26, 0], [12, 50, 48, 50], [0, 4, 0, 0], [4, 2, 0, 0],
-  [6, 3, 0, 0], [9, 2, 0, 0], [11, 3, 0, 0], [14, 3, 0, 0],
-  [17, 2, 0, 0], [19, 2, 0, 0], [21, 2, 0, 0], [23, 2, 0, 0],
-  [25, 1, 0, 0],
-])
-const SPANS = 26
-// The small capitals, 5 by 7 pixels: four rows from the foot up, then three; five bits a row, the left pixel lowest.
-// In order: 0 1 2 3 4 5 6 7 8 9 - % : A B C D E F G H I K L M N P R S T U V W X
-const FONT = table([
-  [575022, 14897], [135310, 4292], [395327, 14896], [410158, 14896], [326920, 8586], [541230, 31791],
-  [509486, 14369], [266372, 32264], [476718, 14897], [999950, 14897], [458752, 0], [133945, 20072],
-  [4224, 132], [1033777, 14897], [509487, 15921], [34350, 14881], [575023, 15921], [492607, 31777],
-  [492577, 31777], [968238, 14881], [1033777, 17969], [135310, 14468], [103729, 17701], [33855, 1057],
-  [706097, 18293], [714545, 18035], [492577, 15921], [496945, 15921], [475663, 30753], [135300, 31876],
-  [575022, 17969], [574788, 17969], [710513, 17969], [141873, 17962],
-])
-// The words, four letters to a number, six bits each, 0 for none: WEEK, WOCHE, SEMAINE, SEMANA, SETTIMANA, RESET, FREE, FREI, LIBRE, LIBERI, LIVRE, OVER, CONTEXT, KONTEXT, CONTEXTE, CONTEXTO, CONTESTO, 5 HOURS, 5 STUNDEN, 5 HEURES, 5 HORAS, 5 ORE, 5 UUR, COMPACTING, KOMPAKTION, COMPACTAGE, COMPACTANDO, COMPATTANDO, COMPACTEREN.
-// After them, two rows a language say which of them it takes: context, hours, free, then reset, week, compacting.
-const WORDS = table([
-  [6104225, 0, 0], [5570657, 18, 0], [3773597, 75414, 0], [3773597, 922, 0], [7988381, 6874710, 14],
-  [4838556, 30, 0], [4794131, 0, 0], [5842707, 0, 0], [7402904, 18, 0], [4781464, 1436, 0],
-  [7472536, 18, 0], [7415809, 0, 0], [7970896, 125074, 0], [7970903, 125074, 0], [7970896, 4843666, 0],
-  [7970896, 387218, 0], [7970896, 386898, 0], [348166, 120607, 0], [7983110, 4789919, 26], [4804614, 7677727, 0],
-  [348166, 119708, 0], [7344134, 18, 0], [8253446, 28, 0], [7180368, 5891086, 1306], [7180375, 5891534, 1665],
-  [7180368, 3793934, 1172], [7180368, 3793934, 5210], [7180368, 3794830, 5210], [7180368, 4842510, 107676], [12, 17, 6],
-  [5, 0, 23], [13, 18, 7], [5, 1, 24], [14, 19, 8], [5, 2, 25],
-  [15, 20, 8], [5, 3, 26], [16, 21, 9], [5, 4, 27], [15, 20, 10],
-  [5, 3, 26], [12, 22, 11], [5, 0, 28],
-])
-const LEXICON = 29
-const DASH = 10
-const PERCENT = 11
-const COLON = 12
-const LETTER_K = 22
-const LETTER_A = 13
-const LETTER_M = 24
-const LETTER_P = 26
-const BLANK = 63
-
-// Every color there is, by ramp.
-const PALETTE = table([
-  [3, 6, 12], [6, 12, 23], [10, 21, 35], [13, 32, 49], [17, 45, 64],
-  [23, 61, 80], [32, 82, 99], [47, 107, 119], [70, 138, 144], [13, 12, 32],
-  [25, 21, 55], [42, 30, 80], [68, 41, 108], [103, 54, 134], [38, 48, 92],
-  [59, 67, 124], [10, 42, 38], [14, 74, 63], [22, 116, 91], [36, 165, 122],
-  [79, 214, 160], [168, 244, 208], [11, 56, 80], [18, 102, 138], [29, 162, 196],
-  [95, 216, 234], [196, 246, 251], [56, 12, 50], [109, 21, 82], [174, 35, 122],
-  [234, 74, 158], [255, 143, 196], [255, 210, 231], [44, 26, 17], [87, 52, 23],
-  [145, 89, 29], [205, 137, 44], [242, 186, 82], [255, 225, 154], [255, 246, 220],
-  [74, 15, 23], [140, 26, 32], [214, 54, 47], [255, 110, 76], [10, 14, 22],
-  [21, 28, 40], [36, 48, 64], [58, 74, 91], [91, 111, 127], [140, 161, 171],
-  [196, 211, 215], [255, 255, 255],
-])
-const COLORS = 52
-
 // The side of one pixel of the picture, in points: fine enough for a face in a window, large enough to see.
 const CELL = 2
 
@@ -117,55 +50,6 @@ const corner = (v: number, low: vec2, high: vec2): vec2 => vec2(v > 0.5 && v < 1
 const onto = (at: vec2): vec2 => vec2(at / size * 2 - 1)
 // The middle of the pixel a place falls in.
 const snap = (at: vec2): vec2 => vec2((floor(at / CELL) + 0.5) * CELL)
-
-// The large figures, four a row, three rows. A figure's cell runs from -0.2 to 0.8 em across and -0.21 to 1.21 em up.
-const GLYPH: Buffer = buffer({ size: [384, 408], once: true }, (p: Pixel): vec4 => {
-  const cell = vec2(p.uv.x * 4, p.uv.y * 3)
-  const id = floor(cell.x) + 4 * floor(cell.y)
-  const q = vec2(fract(cell.x) - 0.2, fract(cell.y) * 1.4167 - 0.2083)
-  const span = STROKES.at(SPANS + id)
-  let d = 1
-  for (let i = 0; i < 5; i++) {
-    if (i < span.y && id < 10.5) {
-      const s = STROKES.at(span.x + i)
-      if (s.x < 500) {
-        d = min(d, toLine(q, vec2(s.x * 0.01, s.y * 0.01), vec2(s.z * 0.01, s.w * 0.01)))
-      } else {
-        const v = vec2(q - vec2(s.x * 0.01 - 10, s.y * 0.01))
-        const r = s.z * 0.01
-        const half = mod(s.w, 32) * PI / 24
-        const w = turn2(v, -((floor(s.w / 32) - 24) * PI / 12 + half))
-        const a = abs(atan(w.y, w.x))
-        const end = vec2(r * cos(half), r * sin(half))
-        d = min(d, a < half ? abs(length(v) - r) : length(vec2(vec2(w.x, abs(w.y)) - end)))
-      }
-    }
-  }
-  return vec4(d * 3, 0, 0, 1)
-})
-// The distance to a figure's stroke, in ems and up to a third of one; q is in ems from its foot.
-const glyph = (id: number, q: vec2): number => {
-  const c = vec2(clamp(q.x + 0.2, 0.012, 0.988), clamp((q.y + 0.2083) / 1.4167, 0.012, 0.988))
-  return GLYPH.sample(vec2((mod(id, 4) + c.x) / 4, (floor(id / 4) + c.y) / 3), 0).x / 3
-}
-const digit = (n: number, place: number): number => mod(floor(n / pow(10, place) + 0.001), 10)
-const digits = (n: number): number => (n < 9.5 ? 1 : n < 99.5 ? 2 : n < 999.5 ? 3 : 4)
-// Whether a small capital has a pixel at x across and y up.
-const capital = (id: number, x: number, y: number): number => {
-  const rows = FONT.at(id)
-  const r = y > 3.5 ? y - 4 : y
-  const line = mod(floor((y > 3.5 ? rows.y : rows.x) / (r < 0.5 ? 1 : r < 1.5 ? 32 : r < 2.5 ? 1024 : 32768)), 32)
-  return x > 4.5 || x < -0.5 ? 0 : mod(floor(line / (x < 0.5 ? 1 : x < 1.5 ? 2 : x < 2.5 ? 4 : x < 3.5 ? 8 : 16)), 2)
-}
-// The letter at place j of a word of the person's language.
-const letter = (word: number, j: number): number => {
-  const row = WORDS.at(LEXICON + mod(floor(live.lang + 0.5), 7) * 2 + (word > 2.5 ? 1 : 0))
-  const at = mod(word, 3)
-  const w = WORDS.at(at < 0.5 ? row.x : at < 1.5 ? row.y : row.z)
-  const k = mod(j, 4)
-  const code = mod(floor((j < 3.5 ? w.x : j < 7.5 ? w.y : w.z) / (k < 0.5 ? 1 : k < 1.5 ? 64 : k < 2.5 ? 4096 : 262144)), 64)
-  return j < -0.5 || j > 11.5 || code < 0.5 ? BLANK : code - 1
-}
 
 const NIGHT = vec3(0.005, 0.014, 0.026)
 const LOOP = 1
@@ -1404,6 +1288,106 @@ const headOf = (at0: vec2, a0: vec4, b0: vec4): vec4 => {
 // The dial is drawn as shapes of its own, the dragons above.
 const dial = (at: vec2, g: vec4, side: number, level: number, near: number, t: number, hue: vec3): vec4 => vec4(0)
 
+// ---- letters ------------------------------------------------------------------------------------------------------
+
+// The large figures and the dash are a few strokes each, in hundredths of an em: a line as x0, y0, x1, y1, or an arc as
+// its center (x + 1000), radius, and start and sweep in steps of 15 degrees packed as (start + 24) * 32 + sweep.
+// The last 11 rows say where each figure's strokes start, and how many there are.
+const STROKES = table([
+  [1030, 70, 27, 780], [1030, 30, 27, 1164], [3, 30, 3, 70], [57, 30, 57, 70],
+  [34, 0, 34, 100], [14, 83, 34, 100], [1030, 72, 27, 718], [53, 58, 4, 0],
+  [4, 0, 57, 0], [1029, 75, 24, 592], [1029, 26, 26, 464], [43, 0, 43, 100],
+  [43, 100, 3, 30], [3, 30, 59, 30], [53, 100, 14, 100], [14, 100, 9, 56],
+  [1028, 32, 31, 497], [1030, 29, 28, 792], [4, 40, 34, 100], [3, 100, 57, 100],
+  [57, 100, 20, 0], [1030, 75, 23, 792], [1030, 26, 27, 792], [1030, 71, 28, 792],
+  [56, 60, 26, 0], [12, 50, 48, 50], [0, 4, 0, 0], [4, 2, 0, 0],
+  [6, 3, 0, 0], [9, 2, 0, 0], [11, 3, 0, 0], [14, 3, 0, 0],
+  [17, 2, 0, 0], [19, 2, 0, 0], [21, 2, 0, 0], [23, 2, 0, 0],
+  [25, 1, 0, 0],
+])
+const SPANS = 26
+// The small capitals, 5 by 7 pixels: four rows from the foot up, then three; five bits a row, the left pixel lowest.
+// In order: 0 1 2 3 4 5 6 7 8 9 - % : A B C D E F G H I K L M N P R S T U V W X
+const FONT = table([
+  [575022, 14897], [135310, 4292], [395327, 14896], [410158, 14896], [326920, 8586], [541230, 31791],
+  [509486, 14369], [266372, 32264], [476718, 14897], [999950, 14897], [458752, 0], [133945, 20072],
+  [4224, 132], [1033777, 14897], [509487, 15921], [34350, 14881], [575023, 15921], [492607, 31777],
+  [492577, 31777], [968238, 14881], [1033777, 17969], [135310, 14468], [103729, 17701], [33855, 1057],
+  [706097, 18293], [714545, 18035], [492577, 15921], [496945, 15921], [475663, 30753], [135300, 31876],
+  [575022, 17969], [574788, 17969], [710513, 17969], [141873, 17962],
+])
+// The words, four letters to a number, six bits each, 0 for none: WEEK, WOCHE, SEMAINE, SEMANA, SETTIMANA, RESET, FREE, FREI, LIBRE, LIBERI, LIVRE, OVER, CONTEXT, KONTEXT, CONTEXTE, CONTEXTO, CONTESTO, 5 HOURS, 5 STUNDEN, 5 HEURES, 5 HORAS, 5 ORE, 5 UUR, COMPACTING, KOMPAKTION, COMPACTAGE, COMPACTANDO, COMPATTANDO, COMPACTEREN.
+// After them, two rows a language say which of them it takes: context, hours, free, then reset, week, compacting.
+const WORDS = table([
+  [6104225, 0, 0], [5570657, 18, 0], [3773597, 75414, 0], [3773597, 922, 0], [7988381, 6874710, 14],
+  [4838556, 30, 0], [4794131, 0, 0], [5842707, 0, 0], [7402904, 18, 0], [4781464, 1436, 0],
+  [7472536, 18, 0], [7415809, 0, 0], [7970896, 125074, 0], [7970903, 125074, 0], [7970896, 4843666, 0],
+  [7970896, 387218, 0], [7970896, 386898, 0], [348166, 120607, 0], [7983110, 4789919, 26], [4804614, 7677727, 0],
+  [348166, 119708, 0], [7344134, 18, 0], [8253446, 28, 0], [7180368, 5891086, 1306], [7180375, 5891534, 1665],
+  [7180368, 3793934, 1172], [7180368, 3793934, 5210], [7180368, 3794830, 5210], [7180368, 4842510, 107676], [12, 17, 6],
+  [5, 0, 23], [13, 18, 7], [5, 1, 24], [14, 19, 8], [5, 2, 25],
+  [15, 20, 8], [5, 3, 26], [16, 21, 9], [5, 4, 27], [15, 20, 10],
+  [5, 3, 26], [12, 22, 11], [5, 0, 28],
+])
+const LEXICON = 29
+const DASH = 10
+const PERCENT = 11
+const COLON = 12
+const LETTER_K = 22
+const LETTER_A = 13
+const LETTER_M = 24
+const LETTER_P = 26
+const BLANK = 63
+
+// The large figures, four a row, three rows. A figure's cell runs from -0.2 to 0.8 em across and -0.21 to 1.21 em up.
+const GLYPH: Buffer = buffer({ size: [384, 408], once: true }, (p: Pixel): vec4 => {
+  const cell = vec2(p.uv.x * 4, p.uv.y * 3)
+  const id = floor(cell.x) + 4 * floor(cell.y)
+  const q = vec2(fract(cell.x) - 0.2, fract(cell.y) * 1.4167 - 0.2083)
+  const span = STROKES.at(SPANS + id)
+  let d = 1
+  for (let i = 0; i < 5; i++) {
+    if (i < span.y && id < 10.5) {
+      const s = STROKES.at(span.x + i)
+      if (s.x < 500) {
+        d = min(d, toLine(q, vec2(s.x * 0.01, s.y * 0.01), vec2(s.z * 0.01, s.w * 0.01)))
+      } else {
+        const v = vec2(q - vec2(s.x * 0.01 - 10, s.y * 0.01))
+        const r = s.z * 0.01
+        const half = mod(s.w, 32) * PI / 24
+        const w = turn2(v, -((floor(s.w / 32) - 24) * PI / 12 + half))
+        const a = abs(atan(w.y, w.x))
+        const end = vec2(r * cos(half), r * sin(half))
+        d = min(d, a < half ? abs(length(v) - r) : length(vec2(vec2(w.x, abs(w.y)) - end)))
+      }
+    }
+  }
+  return vec4(d * 3, 0, 0, 1)
+})
+// The distance to a figure's stroke, in ems and up to a third of one; q is in ems from its foot.
+const glyph = (id: number, q: vec2): number => {
+  const c = vec2(clamp(q.x + 0.2, 0.012, 0.988), clamp((q.y + 0.2083) / 1.4167, 0.012, 0.988))
+  return GLYPH.sample(vec2((mod(id, 4) + c.x) / 4, (floor(id / 4) + c.y) / 3), 0).x / 3
+}
+const digit = (n: number, place: number): number => mod(floor(n / pow(10, place) + 0.001), 10)
+const digits = (n: number): number => (n < 9.5 ? 1 : n < 99.5 ? 2 : n < 999.5 ? 3 : 4)
+// Whether a small capital has a pixel at x across and y up.
+const capital = (id: number, x: number, y: number): number => {
+  const rows = FONT.at(id)
+  const r = y > 3.5 ? y - 4 : y
+  const line = mod(floor((y > 3.5 ? rows.y : rows.x) / (r < 0.5 ? 1 : r < 1.5 ? 32 : r < 2.5 ? 1024 : 32768)), 32)
+  return x > 4.5 || x < -0.5 ? 0 : mod(floor(line / (x < 0.5 ? 1 : x < 1.5 ? 2 : x < 2.5 ? 4 : x < 3.5 ? 8 : 16)), 2)
+}
+// The letter at place j of a word of the person's language.
+const letter = (word: number, j: number): number => {
+  const row = WORDS.at(LEXICON + mod(floor(live.lang + 0.5), 7) * 2 + (word > 2.5 ? 1 : 0))
+  const at = mod(word, 3)
+  const w = WORDS.at(at < 0.5 ? row.x : at < 1.5 ? row.y : row.z)
+  const k = mod(j, 4)
+  const code = mod(floor((j < 3.5 ? w.x : j < 7.5 ? w.y : w.z) / (k < 0.5 ? 1 : k < 1.5 ? 64 : k < 2.5 ? 4096 : 262144)), 64)
+  return j < -0.5 || j > 11.5 || code < 0.5 ? BLANK : code - 1
+}
+
 // ---- the instruments ------------------------------------------------------------------------------------------------
 
 // How large an instrument's figure is, in points.
@@ -1561,6 +1545,22 @@ const instruments = shapes({ count: 4, instances: 2, draw: 'strip', into: PIX, c
 })
 
 // ---- painting -------------------------------------------------------------------------------------------------------
+
+// Every color there is, by ramp.
+const PALETTE = table([
+  [3, 6, 12], [6, 12, 23], [10, 21, 35], [13, 32, 49], [17, 45, 64],
+  [23, 61, 80], [32, 82, 99], [47, 107, 119], [70, 138, 144], [13, 12, 32],
+  [25, 21, 55], [42, 30, 80], [68, 41, 108], [103, 54, 134], [38, 48, 92],
+  [59, 67, 124], [10, 42, 38], [14, 74, 63], [22, 116, 91], [36, 165, 122],
+  [79, 214, 160], [168, 244, 208], [11, 56, 80], [18, 102, 138], [29, 162, 196],
+  [95, 216, 234], [196, 246, 251], [56, 12, 50], [109, 21, 82], [174, 35, 122],
+  [234, 74, 158], [255, 143, 196], [255, 210, 231], [44, 26, 17], [87, 52, 23],
+  [145, 89, 29], [205, 137, 44], [242, 186, 82], [255, 225, 154], [255, 246, 220],
+  [74, 15, 23], [140, 26, 32], [214, 54, 47], [255, 110, 76], [10, 14, 22],
+  [21, 28, 40], [36, 48, 64], [58, 74, 91], [91, 111, 127], [140, 161, 171],
+  [196, 211, 215], [255, 255, 255],
+])
+const COLORS = 52
 
 // How different two colors look.
 const apart = (a: vec3, b: vec3): number => {

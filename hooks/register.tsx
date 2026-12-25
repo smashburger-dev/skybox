@@ -3,18 +3,46 @@ import type { EngineInterface, Register } from 'claude-code'
 import { type Rough, dials, roughDials, roughOf } from './dials.js'
 import { backdropOf, lookOf, titleOf } from './looks.js'
 import { type Compacted, type Clock, type Mood, type Readings, at, mainLimit, nextReset, readUsage, shaderValues, compactedTo, isAnswered } from './readings.js'
-import * as fuji from './stills/fuji.js'
-import * as malibu from './stills/malibu.js'
-import * as newyork from './stills/newyork.js'
-import * as nordpol from './stills/nordpol.js'
-import * as paris from './stills/paris.js'
-import * as rio from './stills/rio.js'
-import * as shanghai from './stills/shanghai.js'
-import * as teton from './stills/teton.js'
-import * as tokyo from './stills/tokyo.js'
 import { ALTS, LANGS, type Lang, type SceneId, contextLine, isTwelveIn, langOf, limitLine, pressLine, wordsOf } from './words.js'
 
-const STILLS = { nordpol, newyork, tokyo, malibu, fuji, teton, shanghai, rio, paris }
+type Still = { WIDE: string; TALL: string }
+const stills = new Map<SceneId, Promise<Still>>()
+function loadStill(id: SceneId): Promise<Still> {
+  let pending = stills.get(id)
+  if (pending === undefined) {
+    switch (id) {
+      case 'nordpol':
+        pending = import('./stills/nordpol.js')
+        break
+      case 'newyork':
+        pending = import('./stills/newyork.js')
+        break
+      case 'tokyo':
+        pending = import('./stills/tokyo.js')
+        break
+      case 'malibu':
+        pending = import('./stills/malibu.js')
+        break
+      case 'fuji':
+        pending = import('./stills/fuji.js')
+        break
+      case 'teton':
+        pending = import('./stills/teton.js')
+        break
+      case 'shanghai':
+        pending = import('./stills/shanghai.js')
+        break
+      case 'rio':
+        pending = import('./stills/rio.js')
+        break
+      case 'paris':
+        pending = import('./stills/paris.js')
+        break
+    }
+    stills.set(id, pending)
+  }
+  return pending
+}
 const SCENES = ['nordpol', 'newyork', 'tokyo', 'malibu', 'fuji', 'teton', 'shanghai', 'rio', 'paris'] as const satisfies readonly SceneId[]
 // Other names a person may type for a scene.
 const NAMES: Record<string, SceneId> = {
@@ -44,9 +72,9 @@ const frame = (columns: number, drawing: string, over = ''): string =>
 const SETTLE_MS = 12_000
 const REST_MS = 600_000
 let still: { id: SceneId; lang: Lang; rough: Rough; since: number; due?: number; svg: string } | undefined
-function stillOf(id: SceneId, now: number): string {
+async function stillOf(id: SceneId, now: number): Promise<string> {
   if (still === undefined || still.id !== id || still.lang !== lang) {
-    return draw(id, roughOf(readings, now, clock), now)
+    return draw(id, await loadStill(id), roughOf(readings, now, clock), now)
   }
   const { rough, since } = still
   const next = roughOf(readings, now, clock, rough)
@@ -55,16 +83,16 @@ function stillOf(id: SceneId, now: number): string {
     return still.svg
   }
   if (rough.context === undefined || rough.limit === undefined && next.limit !== undefined) {
-    return draw(id, next, now)
+    return draw(id, await loadStill(id), next, now)
   }
   still.due ??= now
   const isQuiet = preview === undefined && !mood.isPacking && !mood.isFresh && now - still.due >= SETTLE_MS
   // Used up, filled again or compacted: then the old reading would be plainly wrong.
   const isGreat = (next.limit === 100) !== (rough.limit === 100) || (next.limit ?? 0) < (rough.limit ?? 0) || (next.context ?? 0) < rough.context
-  return isQuiet && (isGreat || now - since >= REST_MS) ? draw(id, next, now) : still.svg
+  return isQuiet && (isGreat || now - since >= REST_MS) ? draw(id, await loadStill(id), next, now) : still.svg
 }
-function draw(id: SceneId, rough: Rough, since: number): string {
-  still = { id, lang, rough, since, svg: frame(432, STILLS[id].WIDE, roughDials(id, rough, lang)) }
+function draw(id: SceneId, art: Still, rough: Rough, since: number): string {
+  still = { id, lang, rough, since, svg: frame(432, art.WIDE, roughDials(id, rough, lang)) }
   return still.svg
 }
 
@@ -325,14 +353,19 @@ async function learnLang($: EngineInterface): Promise<void> {
 
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
-    const [last, oldLang, oldClock] = await Promise.all([stored($, 'scene'), stored($, 'lang'), stored($, 'clock')])
-    const { value: own } = await $.state.get(choice).catch(() => ({ value: undefined }))
+    const [last, oldLang, oldClock, { value: own }] = await Promise.all([
+      stored($, 'scene'),
+      stored($, 'lang'),
+      stored($, 'clock'),
+      $.state.get(choice).catch(() => ({ value: undefined })),
+    ])
     isChosen = own !== undefined
     scene = sceneOf(own?.scene ?? last) ?? 'nordpol'
     mode = own === undefined ? 'off' : (modeOf(own.mode) ?? 'on')
     lang = langOf(oldLang) ?? 'en'
     clock = { isTwelve: oldClock === '12' }
     if (mode !== 'off') {
+      void loadStill(scene)
       await show($)
     }
     const command = { name: 'skybox', description: wordsOf(lang).help, argumentHint: `[${SCENES.join('|')}|on|off|still|demo]` }
@@ -447,12 +480,13 @@ export const register: Register = on => {
     const { Shader, Svg } = $.ui.resolve(e)
     if (e.surface === 'mobile' || mode === 'still') {
       const isPhone = e.surface === 'mobile'
+      const art = await loadStill(id)
       const over = dials(id, seen(), now, isPhone, lang, clock)
-      const source = isPhone ? frame(135, STILLS[id].TALL, over) : frame(432, STILLS[id].WIDE, over)
+      const source = isPhone ? frame(135, art.TALL, over) : frame(432, art.WIDE, over)
       return <Svg source={source} alt={`${alt}. ${contextLine(seen(), lang)}. ${limitLine(seen(), now, lang, clock)}`} />
     }
     // Each file is named in its own element: the engine reads the names off the source.
-    const under = <Svg source={stillOf(id, now)} alt={alt} />
+    const under = <Svg source={await stillOf(id, now)} alt={alt} />
     switch (id) {
       case 'nordpol':
         return <Shader module="./scenes/nordpol.ts" values={values}>{under}</Shader>

@@ -208,21 +208,48 @@ const dial = (at: vec2, g: vec4, side: number, level: number, near: number, t: n
 
 // The crown of a cherry tree: puffs of blossom, the nearer ones over the farther. x, y and size of each, in pixels.
 const PUFFS = table([[-26, 60, 15], [25, 58, 15], [-8, 74, 17], [14, 76, 15], [-36, 46, 12], [37, 45, 12], [2, 60, 17], [-20, 47, 13], [22, 46, 13], [-3, 47, 12]])
-// The pagoda on the right, trees on both sides, and two stone lanterns.
-const grove = shapes({ count: 4, instances: 6, draw: 'strip', into: PIX, cover: 0.62 }, (v: number, i: number) => {
+// Paper lanterns over the lake, then the pagoda, cherry trees and stone lanterns, drawn in that order.
+const props = shapes({ count: 4, instances: 28, draw: 'strip', into: PIX, cover: 1.01 }, (v: number, i: number) => {
+  if (i < 21.5) {
+    const own = hash(vec2(i, 91))
+    // Those at the back come first.
+    const near = (i + 0.7 * own) / 22
+    const unit = floor(mix(1, 3.4, near)) * 0.5 * artPixel()
+    const down = mix(0.012, 0.2, near * near)
+    const x = mod(hash(vec2(i, 97)) * 1.2 * size.x + time * (3 + 9 * near), 1.2 * size.x) - 0.1 * size.x
+    const o = snap(vec2(x, (HORIZON - down) * size.y + 1.5 * near * sin(time * 0.9 + own * 30)))
+    // They are lit one after the other, and carried off by the light of the new day.
+    const on = smoothstep(0.1 + 0.6 * own, 0.35 + 0.6 * own, turns().x) * hushAt(1 + own)
+    return { at: onto(vec2(o + corner(v, vec2(-14, -30), vec2(14, 22)) * unit)), a: vec4(o, unit, on), b: vec4(own, 0, 0, 0), hide: on < 0.02 }
+  }
+  const k = i - 22
   const c = column()
   const r = room()
   const unit = artPixel()
-  const isLeft = i > 2.5 && i < 4.5
+  const isLeft = k > 2.5 && k < 4.5
   const wide = isLeft ? c.x - r.x : r.y - c.y
-  const f = i < 0.5 ? 0.86 : i < 1.5 ? 0.45 : i < 2.5 ? 1 : i < 3.5 ? 0.36 : i < 4.5 ? 0.74 : 0.13
-  const slim = i < 0.5 ? 0.99 : i < 1.5 ? 0.89 : i < 2.5 ? 1.02 : i < 3.5 ? 0.055 : i < 4.5 ? 0.17 : 0.79
+  const f = k < 0.5 ? 0.86 : k < 1.5 ? 0.45 : k < 2.5 ? 1 : k < 3.5 ? 0.36 : k < 4.5 ? 0.74 : 0.13
+  const slim = k < 0.5 ? 0.99 : k < 1.5 ? 0.89 : k < 2.5 ? 1.02 : k < 3.5 ? 0.055 : k < 4.5 ? 0.17 : 0.79
   const x = mix(slim * size.x, isLeft ? r.x + f * wide : c.y + f * wide, r.w)
-  const drop = i < 1.5 && i > 0.5 ? 0.004 : i > 4.5 || i > 3.5 && i < 4.5 ? 0.035 : 0.016
+  const drop = k < 1.5 && k > 0.5 ? 0.004 : k > 4.5 || k > 3.5 && k < 4.5 ? 0.035 : 0.016
   const o = snap(vec2(x, (bankAt(x) - drop) * size.y))
-  const m = i > 0.5 && i < 1.5 ? corner(v, vec2(-32, -2), vec2(32, 140)) : i > 3.5 ? corner(v, vec2(-12, -2), vec2(12, 26)) : corner(v, vec2(-56, -2), vec2(56, 98))
-  return { at: onto(vec2(o + m * unit)), a: vec4(o, unit, i), b: vec4(i < 0.5 ? 0.86 : i < 2.5 ? 1 : 1.06, 0, 0, 0) }
+  const m = k > 0.5 && k < 1.5 ? corner(v, vec2(-32, -2), vec2(32, 140)) : k > 3.5 ? corner(v, vec2(-12, -2), vec2(12, 26)) : corner(v, vec2(-56, -2), vec2(56, 98))
+  return { at: onto(vec2(o + m * unit)), a: vec4(o, unit, k), b: vec4(k < 0.5 ? 0.86 : k < 2.5 ? 1 : 1.06, 0, 0, 1) }
 }, (p: Spot): vec4 => {
+  if (p.b.w < 0.5) {
+    const q = vec2(floor((p.point - p.a.xy) / p.a.z))
+    const glow = 0.85 + 0.15 * sin(time * 1.7 + p.b.x * 40)
+    const isPaper = abs(q.x + 0.5) < 4.6 && q.y >= 1 && q.y < 11
+    const isEdge = isPaper && (abs(q.x + 0.5) > 3.6 || q.y > 9.5)
+    const isFoot = q.y >= -1 && q.y < 1 && abs(q.x + 0.5) < 6
+    if (isPaper || isFoot) {
+      const flame = exp(-length(vec2((q.x + 0.5) * 0.8, q.y - 4)) / 4)
+      return vec4(vec3(isFoot ? vec3(0.3, 0.14, 0.08) : mix(vec3(0.95, 0.38, 0.12), vec3(1, 0.86, 0.5), flame) * glow * (isEdge ? 0.72 : 1)) * p.a.w, p.a.w)
+    }
+    // Its light on the water, broken by small waves, and its halo.
+    const wave = q.y < -1 ? smoothstep(0.4, 0.62, noise(vec2(q.x * 0.18 + p.b.x * 50, q.y * 0.55 + time * 1.2))) * exp((q.y + 1) / 9) * smoothstep(8, 3, abs(q.x + 0.5)) : 0
+    return vec4(vec3(1, 0.5, 0.18) * (0.75 * wave + 0.22 * exp(-length(vec2(q.x, q.y - 5)) / 5)) * glow * p.a.w, 0)
+  }
   const q = vec2(floor((p.point - p.a.xy) / p.a.z))
   const i = p.a.w
   if (i > 0.5 && i < 1.5) {
@@ -405,28 +432,27 @@ const bloom = shapes({ count: 4, instances: 80, draw: 'strip', into: PIX, cover:
   return abs(r.y) < wide && !isNotch ? vec4(mix(p.b.rgb, vec3(1), r.x < -2 ? 0.02 : r.y > 0.4 ? 0.68 : 0.38), 1) : vec4(0)
 })
 
-const leaves = shapes({ count: 4, instances: 6, draw: 'strip', into: PIX, cover: 0.01 }, (v: number, i: number) => {
-  const t = airborne(i)
-  const o = snap(drift(i, t))
-  return { at: onto(vec2(o + corner(v, vec2(-11, -11), vec2(11, 11)))), a: vec4(o, t, hash(vec2(i, 5))) }
-}, (p: Spot): vec4 => {
-  // A petal: round, notched at its tip.
-  const q = vec2(vec2(floor((p.point - p.a.xy) / CELL) + 0.5))
-  const r = turn2(q, -1 * p.a.z * (1.5 + p.a.w) - p.a.w * 20)
-  const flat = 0.4 + 0.6 * abs(cos(p.a.z * 2.3 + p.a.w * 9))
-  const d = length(vec2(r.x * (r.x > 0 ? 0.8 : 1), r.y / flat))
-  const isNotch = r.x > 2 && abs(r.y) < 0.6
-  return d < 3 && !isNotch ? vec4(r.x < -1 ? vec3(0.86, 0.42, 0.56) : vec3(1, 0.8, 0.86), 1) : vec4(0)
-})
-
-// ---- what a press sets off ----------------------------------------------------------------------------------------
-
-// A press shakes a cloud of petals loose.
-const gusts = shapes({ count: 4, instances: 3, draw: 'strip', into: PIX, cover: 0.33 }, (v: number, i: number) => {
-  const f = press(i)
+// Tumbling petals and press gusts, drawn in that order.
+const drifts = shapes({ count: 4, instances: 9, draw: 'strip', into: PIX, cover: 0.34 }, (v: number, i: number) => {
+  if (i < 5.5) {
+    const t = airborne(i)
+    const o = snap(drift(i, t))
+    return { at: onto(vec2(o + corner(v, vec2(-11, -11), vec2(11, 11)))), a: vec4(o, t, hash(vec2(i, 5))), b: vec4(0) }
+  }
+  const k = i - 6
+  const f = press(k)
   const m = corner(v, vec2(-170, -190), vec2(190, 150))
-  return { at: onto(vec2(f.xy + m)), a: vec4(m, f.z, floor(hash(vec2(floor(f.xy / 5))) * 50)), hide: f.z > 1.9 }
+  return { at: onto(vec2(f.xy + m)), a: vec4(m, f.z, floor(hash(vec2(floor(f.xy / 5))) * 50)), b: vec4(1, 0, 0, 0), hide: f.z > 1.9 }
 }, (p: Spot): vec4 => {
+  if (p.b.x < 0.5) {
+    // A petal: round, notched at its tip.
+    const q = vec2(vec2(floor((p.point - p.a.xy) / CELL) + 0.5))
+    const r = turn2(q, -1 * p.a.z * (1.5 + p.a.w) - p.a.w * 20)
+    const flat = 0.4 + 0.6 * abs(cos(p.a.z * 2.3 + p.a.w * 9))
+    const d = length(vec2(r.x * (r.x > 0 ? 0.8 : 1), r.y / flat))
+    const isNotch = r.x > 2 && abs(r.y) < 0.6
+    return d < 3 && !isNotch ? vec4(r.x < -1 ? vec3(0.86, 0.42, 0.56) : vec3(1, 0.8, 0.86), 1) : vec4(0)
+  }
   const age = p.a.z
   let light = vec4(0)
   for (let k = 0; k < 22; k++) {
@@ -443,31 +469,4 @@ const gusts = shapes({ count: 4, instances: 3, draw: 'strip', into: PIX, cover: 
   return light
 })
 
-// While a limit is used up paper lanterns drift over the lake, each over its own light in the water.
-const lanterns = shapes({ count: 4, instances: 22, draw: 'strip', into: PIX, cover: 0.39 }, (v: number, i: number) => {
-  const own = hash(vec2(i, 91))
-  // Those at the back come first.
-  const near = (i + 0.7 * own) / 22
-  const unit = floor(mix(1, 3.4, near)) * 0.5 * artPixel()
-  const down = mix(0.012, 0.2, near * near)
-  const x = mod(hash(vec2(i, 97)) * 1.2 * size.x + time * (3 + 9 * near), 1.2 * size.x) - 0.1 * size.x
-  const o = snap(vec2(x, (HORIZON - down) * size.y + 1.5 * near * sin(time * 0.9 + own * 30)))
-  // They are lit one after the other, and carried off by the light of the new day.
-  const on = smoothstep(0.1 + 0.6 * own, 0.35 + 0.6 * own, turns().x) * hushAt(1 + own)
-  return { at: onto(vec2(o + corner(v, vec2(-14, -30), vec2(14, 22)) * unit)), a: vec4(o, unit, on), b: vec4(own, 0, 0, 0), hide: on < 0.02 }
-}, (p: Spot): vec4 => {
-  const q = vec2(floor((p.point - p.a.xy) / p.a.z))
-  const glow = 0.85 + 0.15 * sin(time * 1.7 + p.b.x * 40)
-  const isPaper = abs(q.x + 0.5) < 4.6 && q.y >= 1 && q.y < 11
-  const isEdge = isPaper && (abs(q.x + 0.5) > 3.6 || q.y > 9.5)
-  const isFoot = q.y >= -1 && q.y < 1 && abs(q.x + 0.5) < 6
-  if (isPaper || isFoot) {
-    const flame = exp(-length(vec2((q.x + 0.5) * 0.8, q.y - 4)) / 4)
-    return vec4(vec3(isFoot ? vec3(0.3, 0.14, 0.08) : mix(vec3(0.95, 0.38, 0.12), vec3(1, 0.86, 0.5), flame) * glow * (isEdge ? 0.72 : 1)) * p.a.w, p.a.w)
-  }
-  // Its light on the water, broken by small waves, and its halo.
-  const wave = q.y < -1 ? smoothstep(0.4, 0.62, noise(vec2(q.x * 0.18 + p.b.x * 50, q.y * 0.55 + time * 1.2))) * exp((q.y + 1) / 9) * smoothstep(8, 3, abs(q.x + 0.5)) : 0
-  return vec4(vec3(1, 0.5, 0.18) * (0.75 * wave + 0.22 * exp(-length(vec2(q.x, q.y - 5)) / 5)) * glow * p.a.w, 0)
-})
-
-export default shader({ fps: 30, passes: [GLYPH, PAIRS, PULSE, FAR, PIX, lanterns, grove, petals, trails, leaves, gusts, breeze, bloom, instruments, PAINT, view] })
+export default shader({ fps: 30, passes: [GLYPH, PAIRS, PULSE, FAR, PIX, props, petals, trails, drifts, breeze, bloom, instruments, PAINT, view] })

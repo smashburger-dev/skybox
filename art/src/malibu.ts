@@ -340,42 +340,6 @@ const dial = (at: vec2, g: vec4, side: number, level: number, near: number, t: n
 
 // ---- what stands on the coast -------------------------------------------------------------------------------------
 
-// Houses on the bluff: low modern boxes of glass, each at a place of its own, with a terrace, some with a pool.
-const houses = shapes({ count: 4, instances: 14, draw: 'strip', into: PIX, cover: 0.15 }, (v: number, i: number) => {
-  const own = hash(vec2(i, 33))
-  const c = -0.2 - 0.047 * i - 0.02 * own
-  const tier = mod(i, 3)
-  const road = (ROAD + 8) * max(floor(size.y / 900 + 0.35), 1) * CELL / size.y
-  const y = tier < 0.5 ? bluff(c) - 0.004 : mix(road, bluff(c), tier < 1.5 ? 0.3 : 0.62)
-  const o = snap(vec2(cape() + c * size.y, (HORIZON + max(y, road)) * size.y))
-  const unit = max(floor(size.y / 900 + 0.35), 1) * CELL
-  return { at: onto(vec2(o + corner(v, vec2(-17, -5), vec2(17, 17)) * unit)), a: vec4(o, unit, own), b: vec4(i, 0, 0, 0) }
-}, (p: Spot): vec4 => {
-  const q = vec2(floor((p.point - p.a.xy) / p.a.z))
-  const own = p.a.w
-  const w = 8 + floor(own * 5)
-  const isTwo = own > 0.45
-  const shift = own > 0.7 ? 3 : -3
-  const isBase = abs(q.x) < w && q.y >= 0 && q.y < 5
-  const isUp = isTwo && abs(q.x - shift) < w - 4 && q.y >= 5 && q.y < 10
-  const top = isTwo ? 10 : 5
-  const isRoof = q.y === top && abs(q.x - (isTwo ? shift : 0)) < (isTwo ? w - 3 : w + 1) || isTwo && q.y === 5 && abs(q.x) < w + 1 && !isUp
-  const isPost = q.y < 0 && q.y > -5 && mod(q.x + 40, 5) < 0.5 && abs(q.x) < w
-  const isPane = (isBase && q.y > 0.5 && q.y < 4 || isUp && q.y > 5.5 && q.y < 9) && mod(q.x + 41, 4) > 0.5
-  const room1 = hash(vec2(floor((q.x + 41) / 4), floor(q.y / 5) + p.b.x * 7))
-  const glow = 0.72 + 0.28 * smoothstep(-0.3, 0.3, sin(time * 0.05 + room1 * 40))
-  if (isPane) {
-    return afterDark(vec4(room1 > 0.3 ? vec3(1, 0.72, 0.36) * glow * (0.7 + 0.5 * room1) : vec3(0.2, 0.13, 0.22), 1), 0.9, 1)
-  }
-  if (isBase || isUp || isRoof || isPost) {
-    return afterDark(vec4(isRoof ? vec3(0.66, 0.42, 0.4) : isPost ? vec3(0.13, 0.09, 0.12) : vec3(0.5, 0.36, 0.38) * (q.x > 0 ? 1 : 0.72), 1), 0.9, 1)
-  }
-  // A palm beside it, and the light of the rooms on the ground.
-  const m = vec2(q.x - w - 2, q.y)
-  const isPalm = own < 0.6 && (m.x === 0 && m.y >= 0 && m.y < 11 || abs(length(vec2(m.x, (m.y - 9) * 1.2)) - 3) < 0.7 && m.y > 9 || m.y === 11 && abs(m.x) < 3)
-  return afterDark(isPalm ? vec4(0.04, 0.05, 0.06, 1) : vec4(vec3(1, 0.55, 0.22) * 0.13 * exp(-length(vec2(q.x * 0.35, q.y - 2)) / 3), 0), 0.9, 1)
-})
-
 // The right margin's middle, or a place near the edge without margins.
 const standAt = (): vec2 => {
   const c = column()
@@ -394,17 +358,158 @@ const flag = (q: vec2, t: number): vec4 => {
   const cloth = isField ? (isStar ? vec3(0.8, 0.8, 0.88) : vec3(0.06, 0.1, 0.36)) : mod(y, 2) < 0.5 ? vec3(0.78, 0.08, 0.12) : vec3(0.92, 0.84, 0.82)
   return vec4(cloth * (0.86 + 0.3 * cos(q.x * 0.3 - t * 4.2)), 1)
 }
-// The lifeguard tower and two palms.
-const stand = shapes({ count: 4, instances: 3, draw: 'strip', into: PIX, cover: 0.47 }, (v: number, i: number) => {
+const LEAP = 1.5
+// Houses, surfers, dolphins and lifeguard stand/palms, drawn in that order.
+const coast = shapes({ count: 4, instances: 29, draw: 'strip', into: PIX, cover: 0.77 }, (v: number, i: number) => {
+  if (i < 13.5) {
+    const own = hash(vec2(i, 33))
+    const c = -0.2 - 0.047 * i - 0.02 * own
+    const tier = mod(i, 3)
+    const road = (ROAD + 8) * max(floor(size.y / 900 + 0.35), 1) * CELL / size.y
+    const y = tier < 0.5 ? bluff(c) - 0.004 : mix(road, bluff(c), tier < 1.5 ? 0.3 : 0.62)
+    const o = snap(vec2(cape() + c * size.y, (HORIZON + max(y, road)) * size.y))
+    const unit = max(floor(size.y / 900 + 0.35), 1) * CELL
+    return { at: onto(vec2(o + corner(v, vec2(-17, -5), vec2(17, 17)) * unit)), a: vec4(o, unit, own), b: vec4(i, 0, 0, 0) }
+  }
+  if (i < 16.5) {
+    const k = i - 14
+    const t = time + clocks().y
+    const run = t * 0.15 + 2.6
+    const n = 2 * floor(run / 2)
+    const go = (run - n) / 2
+    const X = k < 0.5 ? -1.05 - 0.75 * go : k < 1.5 ? -2.3 : 0.35
+    const s = k < 0.5 ? (n + 0.79 - t * 0.15 - 0.5 * noise(vec2(X * 0.42, 3)) - 0.06 * noise(vec2(X * 2.4, 5))) / 0.6 : k < 1.5 ? 5.6 : 6.3
+    const z = 1.35 * s + 3.6 + 0.9 * X
+    const o = snap(vec2(middle() + X / z * size.y, (HORIZON - 1 / z) * size.y + 1.5 * sin(time * 1.1 + k * 2)))
+    const unit = 0.0098 * size.y / z * (k < 0.5 ? 1 : 1.15)
+    return { at: onto(vec2(o + corner(v, vec2(-13, -4), vec2(24, 20)) * unit)), a: vec4(o, unit, k), b: vec4(go, z, 0, 1), hide: k < 0.5 && (go < 0.03 || go > 0.93) }
+  }
+  if (i < 25.5) {
+    const k = i - 17
+    const pulse = clocks()
+    const who = mod(k, 3)
+    const part = floor(k / 3)
+    const way = pulse.w < 1.5 ? 1 : -1
+    const go = pulse.z - 0.5 - who * 0.62
+    const n = floor(go / (LEAP + 0.75))
+    const f = (go - n * (LEAP + 0.75)) / LEAP
+    const step = (size.x + 60) / 4.4
+    const own = hash(vec2(n + who * 5, 17))
+    const from = (n + 0.06) * step + 30 * own - who * 46
+    const wide = size.y * (0.155 + 0.03 * own)
+    const tall = size.y * (0.075 + 0.025 * own)
+    const line = size.y * (HORIZON - 0.066 - 0.018 * who)
+    const u = clamp(f, 0, 1)
+    const x = from + wide * (part < 0.5 ? u : part < 1.5 ? 0.02 : 0.98)
+    const y = line + (part < 0.5 ? tall * 4 * u * (1 - u) - 6 : 0)
+    const turn = atan(tall * 4 * (1 - 2 * u), wide)
+    const o = snap(vec2(way > 0 ? x : size.x - x, y))
+    const since = part < 1.5 ? f * LEAP : (f - 0.93) * LEAP
+    const m = part < 0.5 ? corner(v, vec2(-52, -44), vec2(52, 44)) : corner(v, vec2(-40, -10), vec2(40, 44))
+    return { at: onto(vec2(o + m)), a: vec4(o, part, way), b: vec4(turn, since, line, -1 - (who + n * 3)), hide: n < 0 || n > 3 || (part < 0.5 ? f > 1 : since < 0 || since > 0.95) }
+  }
+  const k = i - 26
   const unit = max(floor(size.y / 900 + 0.35), 1) * CELL
   const o = standAt()
   const r = room()
   const c = column()
-  const palm = snap(vec2(mix(0.965 * size.x, c.y + (i > 1.5 ? 0.93 : 0.8) * (r.y - c.y), r.w), (i > 1.5 ? 0.12 : 0.215) * size.y))
-  const at = i > 0.5 && i < 1.5 ? vec2(o) : i > 1.5 ? vec2(palm) : vec2(palm)
-  const m = i > 0.5 && i < 1.5 ? corner(v, vec2(-36, -6), vec2(60, 88)) : corner(v, vec2(-44, -4), vec2(44, 132))
-  return { at: onto(vec2(at + m * unit)), a: vec4(at, unit, i), b: vec4(time, 0, 0, 0) }
+  const palm = snap(vec2(mix(0.965 * size.x, c.y + (k > 1.5 ? 0.93 : 0.8) * (r.y - c.y), r.w), (k > 1.5 ? 0.12 : 0.215) * size.y))
+  const at = k > 0.5 && k < 1.5 ? vec2(o) : k > 1.5 ? vec2(palm) : vec2(palm)
+  const m = k > 0.5 && k < 1.5 ? corner(v, vec2(-36, -6), vec2(60, 88)) : corner(v, vec2(-44, -4), vec2(44, 132))
+  return { at: onto(vec2(at + m * unit)), a: vec4(at, unit, k), b: vec4(time, 0, 0, 2) }
 }, (p: Spot): vec4 => {
+  if (p.b.w < -0.5) {
+    const q = vec2(vec2(floor((p.point - p.a.xy) / CELL) + 0.5) * CELL)
+    const pw = -1 - p.b.w
+    if (p.a.z > 0.5) {
+      // Drops fly up and out from the place and fall back.
+      const s = p.b.y
+      let water = 0
+      for (let k = 0; k < 9; k++) {
+        const own = hash(vec2(k, pw + p.a.z * 11))
+        const v = vec2((k - 4) * 9 + 8 * own, 62 + 58 * hash(vec2(k + 9, pw)))
+        const at = vec2(v.x * s, v.y * s - 130 * s * s)
+        water = max(water, length(vec2(q - at)) < 3 - 1.6 * s && at.y > -2 ? 1 : 0)
+      }
+      const ring = abs(q.y) < 2.4 && abs(abs(q.x) - 34 * s - 4) < 7 ? 1 : 0
+      const on = max(water, ring * 0.8) * smoothstep(0.95, 0.6, s)
+      return afterDark(vec4(vec3(0.95, 0.86, 0.82) * on, on), 0.8, 0)
+    }
+    if (p.point.y < p.b.z) {
+      return vec4(0)
+    }
+    // Seen from the side, nose first: x runs from the tail (-1) to the nose (1), the back is up.
+    const r = turn2(vec2(q.x * p.a.w, q.y), -1 * p.b.x)
+    const x = r.x / 30
+    const y = r.y / 30 + 0.2 * x * x - 0.05
+    const body = x > -0.86 && x < 0.72 ? 0.215 * pow(max(1 - sq((x - 0.12) / 0.86), 0), 0.72) : 0
+    const isBody = abs(y) < body
+    const isNose = x >= 0.6 && x < 0.95 && abs(y + 0.035) < 0.05
+    const fin = x > -0.2 && x < 0.13 && y > 0.12 && y < 0.2 + 0.24 * smoothstep(0.13, -0.12, x) && x > -0.2 + (y - 0.2) * 0.4
+    const fluke = x < -0.78 && x > -1.08 && abs(y) < 0.05 + 0.75 * (-0.78 - x) && abs(y) > (-0.96 - x) * 1.6
+    const flip = x > 0.12 && x < 0.36 && y < -0.1 && y > -0.36 + (0.36 - x) * 0.3 && x < 0.36 + (y + 0.12) * 0.5
+    if (!(isBody || isNose || fin || fluke || flip)) {
+      return vec4(0)
+    }
+    const isBelly = y < -0.07 - 0.05 * x && isBody
+    const isEye = length(vec2((x - 0.55) * 30, (y - 0.01) * 30)) < 1.1
+    const shine = isBody && y > body - 0.075 ? 1 : 0
+    return afterDark(vec4(isEye ? vec3(0.01, 0.01, 0.02) : isBelly ? vec3(0.6, 0.46, 0.46) : vec3(vec3(0.075, 0.13, 0.2) + vec3(0.62, 0.32, 0.22) * shine * 0.7), 1), 0.8, 0)
+  }
+  if (p.b.w < 0.5) {
+    const q = vec2(floor((p.point - p.a.xy) / p.a.z))
+    const own = p.a.w
+    const w = 8 + floor(own * 5)
+    const isTwo = own > 0.45
+    const shift = own > 0.7 ? 3 : -3
+    const isBase = abs(q.x) < w && q.y >= 0 && q.y < 5
+    const isUp = isTwo && abs(q.x - shift) < w - 4 && q.y >= 5 && q.y < 10
+    const top = isTwo ? 10 : 5
+    const isRoof = q.y === top && abs(q.x - (isTwo ? shift : 0)) < (isTwo ? w - 3 : w + 1) || isTwo && q.y === 5 && abs(q.x) < w + 1 && !isUp
+    const isPost = q.y < 0 && q.y > -5 && mod(q.x + 40, 5) < 0.5 && abs(q.x) < w
+    const isPane = (isBase && q.y > 0.5 && q.y < 4 || isUp && q.y > 5.5 && q.y < 9) && mod(q.x + 41, 4) > 0.5
+    const room1 = hash(vec2(floor((q.x + 41) / 4), floor(q.y / 5) + p.b.x * 7))
+    const glow = 0.72 + 0.28 * smoothstep(-0.3, 0.3, sin(time * 0.05 + room1 * 40))
+    if (isPane) {
+      return afterDark(vec4(room1 > 0.3 ? vec3(1, 0.72, 0.36) * glow * (0.7 + 0.5 * room1) : vec3(0.2, 0.13, 0.22), 1), 0.9, 1)
+    }
+    if (isBase || isUp || isRoof || isPost) {
+      return afterDark(vec4(isRoof ? vec3(0.66, 0.42, 0.4) : isPost ? vec3(0.13, 0.09, 0.12) : vec3(0.5, 0.36, 0.38) * (q.x > 0 ? 1 : 0.72), 1), 0.9, 1)
+    }
+    // A palm beside it, and the light of the rooms on the ground.
+    const m = vec2(q.x - w - 2, q.y)
+    const isPalm = own < 0.6 && (m.x === 0 && m.y >= 0 && m.y < 11 || abs(length(vec2(m.x, (m.y - 9) * 1.2)) - 3) < 0.7 && m.y > 9 || m.y === 11 && abs(m.x) < 3)
+    return afterDark(isPalm ? vec4(0.04, 0.05, 0.06, 1) : vec4(vec3(1, 0.55, 0.22) * 0.13 * exp(-length(vec2(q.x * 0.35, q.y - 2)) / 3), 0), 0.9, 1)
+  }
+  if (p.b.w < 1.5) {
+    const q = vec2(floor((snap(p.point) - p.a.xy) / p.a.z + 0.5))
+    const dark = vec3(0.028, 0.022, 0.05)
+    if (p.a.w > 0.5) {
+      // Astride the board, back straight, looking out to sea.
+      const isBoard = abs(q.y) < 1 && abs(q.x) < 7
+      const isBody = q.y >= 1 && q.y < 9 && abs(q.x + 1) < 1.8 || q.y >= 9 && q.y < 12.5 && abs(q.x + 0.6) < 1.6
+      return afterDark(isBody ? vec4(dark, 1) : isBoard ? vec4(0.72, 0.5, 0.42, 1) : vec4(0), 0.9, 0)
+    }
+    // Low on the board, front arm out, the board's nose down the line.
+    const y = q.y - floor(q.x * -0.18 + 0.5)
+    const isBoard = y >= 0 && y < 1.6 && q.x > -10 && q.x < 9
+    const isBack = q.y >= 1 && q.y < 6 && abs(q.x - 4 + (q.y - 1) * 0.55) < 1.4
+    const isFront = q.y >= 2 && q.y < 7 && abs(q.x + 4 - (q.y - 2) * 0.75) < 1.4
+    const isTorso = q.y >= 6 && q.y < 12 && abs(q.x - 1.2 + (q.y - 6) * 0.42) < 2
+    const isHead = length(vec2(q.x + 2.2, q.y - 13.4)) < 1.9
+    const isArm = abs(q.y - 10 - 0.22 * q.x) < 0.9 && q.x > -8 && q.x < 7
+    if (isBack || isFront || isTorso || isArm || isHead) {
+      return afterDark(vec4(isHead ? vec3(0.32, 0.15, 0.1) : q.x < 0 && isTorso ? dark * 2.2 : dark, 1), 0.9, 0)
+    }
+    if (isBoard) {
+      return afterDark(vec4(1, 0.86, 0.62, 1), 0.9, 0)
+    }
+    // The wake behind and the spray it throws.
+    const wake = q.x > 6 && abs(q.y + 0.5 - 0.12 * (q.x - 6)) < 1.2 + 0.1 * (q.x - 6) ? 1 : 0
+    const fleck = noise(vec2(q.x * 0.7 - time * 9, q.y * 0.9)) > 0.42 ? 1 : 0
+    const on = wake * fleck * smoothstep(24, 9, q.x)
+    return afterDark(vec4(vec3(0.95, 0.85, 0.8) * on, on), 0.9, 0)
+  }
   const q = vec2(floor((p.point - p.a.xy) / p.a.z))
   const t = p.b.x
   if (p.a.w < 0.5 || p.a.w > 1.5) {
@@ -480,141 +585,31 @@ const stand = shapes({ count: 4, instances: 3, draw: 'strip', into: PIX, cover: 
   return afterDark(isShade ? vec4(0.012, 0.008, 0.02, 0.42) : vec4(0), 1.2, 1)
 })
 
-// ---- the pod ------------------------------------------------------------------------------------------------------
-
-// Three dolphins pass, each in leaps of its own; a splash marks where one leaves the water and where it comes back.
-const LEAP = 1.5
-const pod = shapes({ count: 4, instances: 9, draw: 'strip', into: PIX, cover: 0.1 }, (v: number, i: number) => {
-  const pulse = clocks()
-  const who = mod(i, 3)
-  const part = floor(i / 3)
-  const way = pulse.w < 1.5 ? 1 : -1
-  const go = pulse.z - 0.5 - who * 0.62
-  const n = floor(go / (LEAP + 0.75))
-  const f = (go - n * (LEAP + 0.75)) / LEAP
-  const step = (size.x + 60) / 4.4
-  const own = hash(vec2(n + who * 5, 17))
-  const from = (n + 0.06) * step + 30 * own - who * 46
-  const wide = size.y * (0.155 + 0.03 * own)
-  const tall = size.y * (0.075 + 0.025 * own)
-  const line = size.y * (HORIZON - 0.066 - 0.018 * who)
-  const u = clamp(f, 0, 1)
-  const x = from + wide * (part < 0.5 ? u : part < 1.5 ? 0.02 : 0.98)
-  const y = line + (part < 0.5 ? tall * 4 * u * (1 - u) - 6 : 0)
-  const turn = atan(tall * 4 * (1 - 2 * u), wide)
-  const o = snap(vec2(way > 0 ? x : size.x - x, y))
-  const since = part < 1.5 ? f * LEAP : (f - 0.93) * LEAP
-  const m = part < 0.5 ? corner(v, vec2(-52, -44), vec2(52, 44)) : corner(v, vec2(-40, -10), vec2(40, 44))
-  return { at: onto(vec2(o + m)), a: vec4(o, part, way), b: vec4(turn, since, line, who + n * 3), hide: n < 0 || n > 3 || (part < 0.5 ? f > 1 : since < 0 || since > 0.95) }
-}, (p: Spot): vec4 => {
-  const q = vec2(vec2(floor((p.point - p.a.xy) / CELL) + 0.5) * CELL)
-  if (p.a.z > 0.5) {
-    // Drops fly up and out from the place and fall back.
-    const s = p.b.y
-    let water = 0
-    for (let k = 0; k < 9; k++) {
-      const own = hash(vec2(k, p.b.w + p.a.z * 11))
-      const v = vec2((k - 4) * 9 + 8 * own, 62 + 58 * hash(vec2(k + 9, p.b.w)))
-      const at = vec2(v.x * s, v.y * s - 130 * s * s)
-      water = max(water, length(vec2(q - at)) < 3 - 1.6 * s && at.y > -2 ? 1 : 0)
-    }
-    const ring = abs(q.y) < 2.4 && abs(abs(q.x) - 34 * s - 4) < 7 ? 1 : 0
-    const on = max(water, ring * 0.8) * smoothstep(0.95, 0.6, s)
-    return afterDark(vec4(vec3(0.95, 0.86, 0.82) * on, on), 0.8, 0)
-  }
-  if (p.point.y < p.b.z) {
-    return vec4(0)
-  }
-  // Seen from the side, nose first: x runs from the tail (-1) to the nose (1), the back is up.
-  const r = turn2(vec2(q.x * p.a.w, q.y), -1 * p.b.x)
-  const x = r.x / 30
-  const y = r.y / 30 + 0.2 * x * x - 0.05
-  const body = x > -0.86 && x < 0.72 ? 0.215 * pow(max(1 - sq((x - 0.12) / 0.86), 0), 0.72) : 0
-  const isBody = abs(y) < body
-  const isNose = x >= 0.6 && x < 0.95 && abs(y + 0.035) < 0.05
-  const fin = x > -0.2 && x < 0.13 && y > 0.12 && y < 0.2 + 0.24 * smoothstep(0.13, -0.12, x) && x > -0.2 + (y - 0.2) * 0.4
-  const fluke = x < -0.78 && x > -1.08 && abs(y) < 0.05 + 0.75 * (-0.78 - x) && abs(y) > (-0.96 - x) * 1.6
-  const flip = x > 0.12 && x < 0.36 && y < -0.1 && y > -0.36 + (0.36 - x) * 0.3 && x < 0.36 + (y + 0.12) * 0.5
-  if (!(isBody || isNose || fin || fluke || flip)) {
-    return vec4(0)
-  }
-  const isBelly = y < -0.07 - 0.05 * x && isBody
-  const isEye = length(vec2((x - 0.55) * 30, (y - 0.01) * 30)) < 1.1
-  const shine = isBody && y > body - 0.075 ? 1 : 0
-  return afterDark(vec4(isEye ? vec3(0.01, 0.01, 0.02) : isBelly ? vec3(0.6, 0.46, 0.46) : vec3(vec3(0.075, 0.13, 0.2) + vec3(0.62, 0.32, 0.22) * shine * 0.7), 1), 0.8, 0)
-})
-
-// ---- the surfers --------------------------------------------------------------------------------------------------
-
-// One rides the face of a wave all the way in, on the very wave the sea draws; two more sit outside and wait.
-const riders = shapes({ count: 4, instances: 3, draw: 'strip', into: PIX, cover: 0.05 }, (v: number, i: number) => {
-  const t = time + clocks().y
-  const run = t * 0.15 + 2.6
-  const n = 2 * floor(run / 2)
-  const go = (run - n) / 2
-  const X = i < 0.5 ? -1.05 - 0.75 * go : i < 1.5 ? -2.3 : 0.35
-  const s = i < 0.5 ? (n + 0.79 - t * 0.15 - 0.5 * noise(vec2(X * 0.42, 3)) - 0.06 * noise(vec2(X * 2.4, 5))) / 0.6 : i < 1.5 ? 5.6 : 6.3
-  const z = 1.35 * s + 3.6 + 0.9 * X
-  const o = snap(vec2(middle() + X / z * size.y, (HORIZON - 1 / z) * size.y + 1.5 * sin(time * 1.1 + i * 2)))
-  const unit = 0.0098 * size.y / z * (i < 0.5 ? 1 : 1.15)
-  return { at: onto(vec2(o + corner(v, vec2(-13, -4), vec2(24, 20)) * unit)), a: vec4(o, unit, i), b: vec4(go, z, 0, 0), hide: i < 0.5 && (go < 0.03 || go > 0.93) }
-}, (p: Spot): vec4 => {
-  const q = vec2(floor((snap(p.point) - p.a.xy) / p.a.z + 0.5))
-  const dark = vec3(0.028, 0.022, 0.05)
-  if (p.a.w > 0.5) {
-    // Astride the board, back straight, looking out to sea.
-    const isBoard = abs(q.y) < 1 && abs(q.x) < 7
-    const isBody = q.y >= 1 && q.y < 9 && abs(q.x + 1) < 1.8 || q.y >= 9 && q.y < 12.5 && abs(q.x + 0.6) < 1.6
-    return afterDark(isBody ? vec4(dark, 1) : isBoard ? vec4(0.72, 0.5, 0.42, 1) : vec4(0), 0.9, 0)
-  }
-  // Low on the board, front arm out, the board's nose down the line.
-  const y = q.y - floor(q.x * -0.18 + 0.5)
-  const isBoard = y >= 0 && y < 1.6 && q.x > -10 && q.x < 9
-  const isBack = q.y >= 1 && q.y < 6 && abs(q.x - 4 + (q.y - 1) * 0.55) < 1.4
-  const isFront = q.y >= 2 && q.y < 7 && abs(q.x + 4 - (q.y - 2) * 0.75) < 1.4
-  const isTorso = q.y >= 6 && q.y < 12 && abs(q.x - 1.2 + (q.y - 6) * 0.42) < 2
-  const isHead = length(vec2(q.x + 2.2, q.y - 13.4)) < 1.9
-  const isArm = abs(q.y - 10 - 0.22 * q.x) < 0.9 && q.x > -8 && q.x < 7
-  if (isBack || isFront || isTorso || isArm || isHead) {
-    return afterDark(vec4(isHead ? vec3(0.32, 0.15, 0.1) : q.x < 0 && isTorso ? dark * 2.2 : dark, 1), 0.9, 0)
-  }
-  if (isBoard) {
-    return afterDark(vec4(1, 0.86, 0.62, 1), 0.9, 0)
-  }
-  // The wake behind and the spray it throws.
-  const wake = q.x > 6 && abs(q.y + 0.5 - 0.12 * (q.x - 6)) < 1.2 + 0.1 * (q.x - 6) ? 1 : 0
-  const fleck = noise(vec2(q.x * 0.7 - time * 9, q.y * 0.9)) > 0.42 ? 1 : 0
-  const on = wake * fleck * smoothstep(24, 9, q.x)
-  return afterDark(vec4(vec3(0.95, 0.85, 0.8) * on, on), 0.9, 0)
-})
-
 //#include wind
 
-// The leaves themselves, tumbling.
-const leaves = shapes({ count: 4, instances: 6, draw: 'strip', into: PIX, cover: 0.01 }, (v: number, i: number) => {
-  const t = airborne(i)
-  const o = snap(drift(i, t))
-  return { at: onto(vec2(o + corner(v, vec2(-13, -13), vec2(13, 13)))), a: vec4(o, t, hash(vec2(i, 5))) }
-}, (p: Spot): vec4 => {
-  const q = vec2(vec2(floor((p.point - p.a.xy) / CELL) + 0.5))
-  const r = turn2(q, -1 * p.a.z * (1.3 + p.a.w) - p.a.w * 20)
-  const flat = 0.35 + 0.65 * abs(cos(p.a.z * 2.1 + p.a.w * 9))
-  const x = r.x / 5
-  const y = r.y / (2.6 * flat)
-  const isLeaf = abs(x) < 1 && abs(y) < 1 - x * x
-  const isStem = x <= -0.9 && x > -1.35 && abs(r.y) < 0.7
-  return isLeaf || isStem ? vec4(isStem || abs(r.y) < 0.5 ? vec3(0.4, 0.16, 0.08) : p.a.w < 0.5 ? vec3(0.95, 0.42, 0.12) : vec3(0.98, 0.68, 0.26), 1) : vec4(0)
-})
-
-// ---- what a press sets off ----------------------------------------------------------------------------------------
-
-// A press drops a stone: rings run out over the water, and a little spray goes up.
-const rings = shapes({ count: 4, instances: 3, draw: 'strip', into: PIX, cover: 0.16 }, (v: number, i: number) => {
-  const f = press(i)
+// The leaves themselves, and the rings from a press, drawn in that order.
+const gusts = shapes({ count: 4, instances: 9, draw: 'strip', into: PIX, cover: 0.30 }, (v: number, i: number) => {
+  if (i < 5.5) {
+    const t = airborne(i)
+    const o = snap(drift(i, t))
+    return { at: onto(vec2(o + corner(v, vec2(-13, -13), vec2(13, 13)))), a: vec4(o, t, hash(vec2(i, 5))), b: vec4(0) }
+  }
+  const k = i - 6
+  const f = press(k)
   const flat = f.xy.y < HORIZON * size.y ? 0.3 : 1
   const m = corner(v, vec2(-150, -150), vec2(150, 150))
-  return { at: onto(vec2(f.xy + m * vec2(1, flat))), a: vec4(m, f.z, flat), hide: f.z > 1.5 }
+  return { at: onto(vec2(f.xy + m * vec2(1, flat))), a: vec4(m, f.z, flat), b: vec4(1, 0, 0, 0), hide: f.z > 1.5 }
 }, (p: Spot): vec4 => {
+  if (p.b.x < 0.5) {
+    const q = vec2(vec2(floor((p.point - p.a.xy) / CELL) + 0.5))
+    const r = turn2(q, -1 * p.a.z * (1.3 + p.a.w) - p.a.w * 20)
+    const flat = 0.35 + 0.65 * abs(cos(p.a.z * 2.1 + p.a.w * 9))
+    const x = r.x / 5
+    const y = r.y / (2.6 * flat)
+    const isLeaf = abs(x) < 1 && abs(y) < 1 - x * x
+    const isStem = x <= -0.9 && x > -1.35 && abs(r.y) < 0.7
+    return isLeaf || isStem ? vec4(isStem || abs(r.y) < 0.5 ? vec3(0.4, 0.16, 0.08) : p.a.w < 0.5 ? vec3(0.95, 0.42, 0.12) : vec3(0.98, 0.68, 0.26), 1) : vec4(0)
+  }
   const r = length(p.a.xy)
   let light = 0
   for (let k = 0; k < 3; k++) {
@@ -637,4 +632,4 @@ const plankton = shapes({ count: 1, instances: 640, draw: 'points', into: PIX, c
   return { at: onto(snap(at)), size: own > 0.25 ? 2 : 1, a: vec4(mix(vec3(0.12, 0.8, 0.9), vec3(0.75, 1, 1), clamp(lap - 0.5, 0, 1)), min(0.3 + lap, 1) * packing() * (0.7 + 0.3 * sin(time * 3 + i))), hide: packing() < 0.02 }
 }, (p: Spot): vec4 => vec4(p.a.rgb * p.a.a, p.a.a))
 
-export default shader({ fps: 30, passes: [GLYPH, PAIRS, PULSE, STAGE, PIX, plankton, houses, riders, pod, stand, trails, leaves, rings, instruments, PAINT, view] })
+export default shader({ fps: 30, passes: [GLYPH, PAIRS, PULSE, STAGE, PIX, plankton, coast, trails, gusts, instruments, PAINT, view] })
