@@ -1,4 +1,4 @@
-import type { SessionContextUsage, SessionRateLimit } from 'claude-code'
+import type { SessionContextBreakdown, SessionContextUsage, SessionRateLimit } from 'claude-code'
 
 /** One limit of the plan: how much of it is used, in percent, and when it is filled again, in milliseconds since 1970. */
 export type Limit = { used: number; resetsAt?: number }
@@ -44,6 +44,26 @@ export function readUsage(usage: { context: SessionContextUsage; rateLimits: rea
     ...(week === undefined ? {} : { week }),
   }
 }
+
+/** A compaction no answer has come after yet: the size the app still names, and the estimate that stands in for it. */
+export type Compacted = { before?: number; tokens: number }
+
+/** What is in the context beside the messages, by the breakdown's rows. */
+const NOT_BESIDE = new Set(['messages', 'autocompact_buffer', 'compact_buffer', 'free_space'])
+
+/** `tokensAfter` counts the messages alone: what the system prompt, the tools and the like take is added from the breakdown. */
+export function compactedTo(before: number | undefined, tokensAfter: number | undefined, breakdown?: SessionContextBreakdown): Compacted | undefined {
+  if (tokensAfter === undefined) {
+    return undefined
+  }
+  const rows = breakdown?.categories ?? []
+  const beside = rows.reduce((sum, row) => (row.isDeferred || row.id === undefined || NOT_BESIDE.has(row.id) ? sum : sum + row.tokens), 0)
+  const tokens = tokensAfter + beside
+  return before === undefined ? { tokens } : { before, tokens: Math.min(before, tokens) }
+}
+
+/** Whether an answer has come since the compaction, so that the app's own count is right again. */
+export const isAnswered = (context: SessionContextUsage, { before }: Compacted): boolean => context.tokens !== undefined && context.tokens !== before
 
 const filled = (limit: Limit | undefined, now: number): Limit | undefined =>
   limit?.resetsAt === undefined || limit.resetsAt > now ? limit : { used: 0 }

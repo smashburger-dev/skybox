@@ -152,7 +152,7 @@ const SEEDS: Record<SceneId, Seed> = {
     // The river under the bridge, the evening traffic far off, and a church bell on the other bank.
     ambience: [
       { wave: 'pink', drone: true, gain: 0.11, filter: { type: 'bandpass', hz: 480, to: 740 }, tremolo: { hz: 0.08, depth: 0.5 } },
-      { wave: 'brown', drone: true, gain: 0.19, filter: { type: 'lowpass', hz: 200 }, tremolo: { hz: 0.04, depth: 0.3 } },
+      { wave: 'brown', drone: true, gain: 0.19, filter: { type: 'lowpass', hz: 200 }, tremolo: { hz: 0.05, depth: 0.3 } },
       { wave: 'bell', notes: ['E4', 'B4'], scatter: 0.03, gain: 0.03, pan: -0.5, release: 3, filter: { type: 'lowpass', hz: 1400 } },
     ],
     voice: 'triangle',

@@ -197,10 +197,9 @@ const REST = 14
 // Texels 5 to 7, the last three presses on the bare picture: where, and how many seconds ago, 99 for long ago. The app forgets a
 // press a second after it lifts, and may number the pointers anew before that; what a press sets off flies on for longer.
 // Texel 8, whoever keeps the pointer company: where they are, gliding after it, and how far they have come out, 0 to 1.
-// Texel 9, what covers the window beside the conversation, in points. x: the sidebar. y: the pane at the right. z: how wide the
-// message box was then, 0 before the first. w: how much of the left counts as taken now.
-// Texel 10, the message box as it was last seen. x: how far off the middle its sides leave it. y: seconds since it moved. z: its width. w: the
-// widest it was in this window.
+// Texel 9, the sidebar, in points. x: its width as last seen, 0 when never. y: whether it is open. z: how far off the middle the
+// message box's sides left it when it last came to rest. w: how much of the left counts as taken now.
+// Texel 10, the message box as it was last seen. x: how far off the middle its sides leave it. y: seconds since it moved. z: its width.
 // A color by moonlight: dim, and nearly without a hue of its own.
 const moonlight = (c: vec3, h: number): vec3 => vec3(mix(c, dot(c, vec3(0.3, 0.55, 0.15)) * vec3(0.1, 0.165, 0.42) + c * 0.06, h))
 // How much of the hush is left at a place that wakes so many seconds after the limit was filled again.
@@ -208,60 +207,37 @@ const hushOf = (turn: vec4, wait: number): number => turn.x * (turn.y > 9 ? 1 : 
 // The rush after that: it swells, holds and dies away within seven seconds.
 const rushOf = (age: number): number => smoothstep(0.6, 1.8, age) * smoothstep(7, 4, age)
 // The app says where the message box is, not what stands beside it. The box is centered in what is free, so its place tells the
-// sidebar less the pane: a sidebar alone, or a pane alone, but not both, for they cancel out. So what each takes is remembered,
-// and a move of the box is put down to the one that explains it. In doubt the free part is taken for smaller than it is: then an
-// instrument is smaller than it might be, but never lies under a panel.
+// sidebar less the pane. Right of the middle there is a sidebar; in the middle, nothing. Left of it there is a pane, and whether the
+// sidebar is open too is remembered: it opened or shut when the box moved by just its width.
 const SIDEBAR = 290
-const panelsAt = (off: number, box: number): vec2 => {
-  const side = SIDEBAR * min(box / 768, 1)
-  // A sidebar is never so narrow: then a pane takes away what is missing. One left of the middle leaves the sidebar unknown.
-  return abs(off) < 8 ? vec2(max(off, 0), max(-1 * off, 0)) : off > 0.62 * side ? vec2(off, 0) : vec2(max(side, off), max(side, off) - off)
-}
 const panels = (): vec4 => {
   const was = PULSE.at(vec2(9, 0))
   const seen = PULSE.at(vec2(10, 0))
   const box = (composer.z - composer.x) * size.x
   const off = (composer.x + composer.z - 1) * size.x
   if (box <= 0.06 * size.x) {
-    const side = size.x > 1000 ? SIDEBAR : 0
-    return first || was.z < 1 ? vec4(side, 0, 0, side) : was
+    return first ? vec4(0, 1, 0, size.x > 1000 ? SIDEBAR : 0) : was
   }
-  const rest = abs(off - seen.x) + abs(box - seen.z) > 1 ? 0 : seen.y
-  const plain = panelsAt(off, box)
   const most = max(0.5 * (size.x - box + off), 0)
-  const d = off - was.x + was.y
-  let now = vec2(was.xy)
-  if (first || was.z < 1) {
-    now = vec2(plain)
-  } else if (fresh) {
-    // A new window size: the panels keep theirs. A very large window is drawn in larger points, and the box tells how much larger.
-    const k = box / was.z
-    now = vec2(abs(d) < 6 ? was.xy : abs(off - (was.x - was.y) * k) < 6 ? vec2(was.xy * k) : plain)
-  } else if (abs(d) > 2 && rest < 0.3) {
-    // Until the box has come to rest, only what makes the free part smaller counts.
-    return vec4(was.xyz, min(was.x + max(d, 0), most))
-  } else if (abs(d) > 2) {
-    // A box that grew or shrank tells whether room was won or lost. One at its full width does not. Then what takes back just what
-    // one of them took is that one shut; a shift as wide as a sidebar is a sidebar that opens, a small one a sidebar pulled wider.
-    const side = SIDEBAR * min(box / 768, 1)
-    const isSide = box > was.z + 2 ? d < 0 : box < was.z - 2 ? d > 0 : d < 0 ? was.x > 8 && abs(was.x + d) < 3
-      : was.y < 8 || abs(was.y - d) > 3 && (was.x < 8 ? d > 0.62 * side : d < 0.5 * side)
-    now = vec2(isSide ? vec2(was.x + d, was.y) : vec2(was.x, was.y - d))
+  const known = was.x > 0 ? was.x : SIDEBAR
+  const rest = abs(off - seen.x) + abs(box - seen.z) > 1 ? 0 : seen.y
+  if (!first && !fresh && rest < 0.3) {
+    // Until the box has come to rest.
+    return vec4(was.xyz, min(off > 8 ? max(known, off) : was.y > 0.5 ? known : 0, most))
   }
-  const isFull = fresh || box > seen.w - 4
-  if (min(now.x, now.y) < 8 || isFull && abs(off) < 3) {
-    now = vec2(max(off, 0), max(-1 * off, 0))
-  }
-  // A box that is not at its full width fills what is free.
-  const left = isFull || abs(now.x - most) < 60 ? min(now.x, most) : most
-  return vec4(left, max(left - off, 0), abs(d) > 2 || rest > 0.3 || was.z < 1 ? box : was.z, left)
+  const d = off - was.z
+  const isMoved = !fresh && abs(abs(d) - known) < (was.x > 0 ? 4 : 50)
+  const open = off > 8 || off < -8 && off > -200 ? 1 : off >= -8 ? 0 : first ? 1 : isMoved ? (d > 0 ? 1 : 0) : was.y
+  // No pane is so narrow that a box this far to the right could have one beside it.
+  const width = off > 180 ? off : first ? 0 : was.x
+  return vec4(width, open, off, min(open > 0.5 ? (width > 0 ? width : SIDEBAR) : 0, most))
 }
 const PULSE: Buffer = buffer({ size: [11, 1], float: 32 }, (p: Pixel): vec4 => {
   const was = PULSE.at(p.cell)
   const turn = PULSE.at(vec2(2, 0))
   if (p.cell.x > 9.5) {
     const box = vec2((composer.x + composer.z - 1) * size.x, (composer.z - composer.x) * size.x)
-    return vec4(box.x, first || abs(box.x - was.x) + abs(box.y - was.z) > 1 ? 0 : min(was.y + dt, 9), box.y, first || fresh ? box.y : max(was.w, box.y))
+    return vec4(box.x, first || abs(box.x - was.x) + abs(box.y - was.z) > 1 ? 0 : min(was.y + dt, 9), box.y, 1)
   }
   if (p.cell.x > 8.5) {
     return panels()

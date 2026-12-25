@@ -2,7 +2,7 @@ import type { EngineInterface, Register } from 'claude-code'
 
 import { type Rough, dials, roughDials, roughOf } from './dials.js'
 import { backdropOf, lookOf, titleOf } from './looks.js'
-import { type Clock, type Mood, type Readings, at, mainLimit, nextReset, readUsage, shaderValues } from './readings.js'
+import { type Compacted, type Clock, type Mood, type Readings, at, mainLimit, nextReset, readUsage, shaderValues, compactedTo, isAnswered } from './readings.js'
 import * as fuji from './stills/fuji.js'
 import * as malibu from './stills/malibu.js'
 import * as newyork from './stills/newyork.js'
@@ -69,7 +69,11 @@ function draw(id: SceneId, rough: Rough, since: number): string {
 }
 
 let scene: SceneId = 'nordpol'
-let mode: Mode = 'on'
+let mode: Mode = 'off'
+// The choice belongs to its session: a session in which nobody chose a scene keeps the app's own look. It is kept with the
+// conversation, so that it outlives a reload and a resume. The store, which all sessions share, only knows the last scene for /skybox on.
+const choice = { plugin: 'skybox', key: 'choice' } as const
+let isChosen = false
 let lang: Lang = 'en'
 let readings: Readings = {}
 // Where auto-compact steps in, in tokens.
@@ -80,6 +84,8 @@ let clock: Clock = { isTwelve: false }
 const FRESH_MS = 12_000
 // How often a session offers its picture again, unasked.
 const KEEP_MS = 15_000
+// How often the readings are looked at while Claude is at work.
+const GLANCE_MS = 5_000
 // The timer for the next reset, and the moment it waits for.
 let alarm: { cancel: () => void } | undefined
 let alarmAt: number | undefined
@@ -95,6 +101,11 @@ async function stored($: EngineInterface, key: string): Promise<string> {
   return typeof value === 'string' ? value : ''
 }
 
+async function keep($: EngineInterface): Promise<void> {
+  isChosen = true
+  await $.state.set(choice, { scene, mode }, { lasts: 'transcript' }).catch(error => $.ui.log(String(error)))
+}
+
 async function show($: EngineInterface): Promise<void> {
   const { full, plain, unpainted } = lookOf(scene)
   if (unpainted !== undefined) {
@@ -104,8 +115,10 @@ async function show($: EngineInterface): Promise<void> {
     $.ui.log(String(error))
     return $.theme.set(plain)
   })
+  // Not drawn yet only means that no window is open. It draws once one is, so the status line stays empty.
+  $.ui.status(undefined)
   if (!set.isDrawn) {
-    $.ui.status(set.reason)
+    $.ui.log(set.reason)
   }
 }
 
@@ -123,6 +136,24 @@ async function feel($: EngineInterface, change: Partial<Mood>): Promise<void> {
   await refresh($)
 }
 
+// After a compaction the app goes on naming the size its last answer was given over, until there is a new one. An estimate stands in.
+let compacted: Compacted | undefined
+async function takeUsage($: EngineInterface, usage: Parameters<typeof readUsage>[0]): Promise<void> {
+  if (compacted !== undefined && isAnswered(usage.context, compacted)) {
+    compacted = undefined
+  }
+  const context = compacted === undefined ? usage.context : { window: usage.context.window, tokens: compacted.tokens }
+  await take($, readUsage({ context, rateLimits: usage.rateLimits }, limit))
+}
+
+// Without the breakdown the call is free. The app tells of new readings only at the end of a turn, and a turn may last an hour.
+async function glance($: EngineInterface): Promise<void> {
+  const usage = await $.session.usage().catch(() => undefined)
+  if (usage !== undefined && !mood.isPacking) {
+    await takeUsage($, usage)
+  }
+}
+
 // The summary is worked out on this computer; it costs no request.
 async function measure($: EngineInterface): Promise<void> {
   const usage = await $.session.usage({ breakdown: 'summary' }).catch(() => $.session.usage().catch(() => undefined))
@@ -133,7 +164,7 @@ async function measure($: EngineInterface): Promise<void> {
   if (breakdown !== undefined) {
     limit = breakdown.isAutoCompactEnabled ? breakdown.autoCompactThreshold : undefined
   }
-  await take($, readUsage(usage, limit))
+  await takeUsage($, usage)
 }
 
 // New readings. A limit that was in use and is empty now has been filled again, and the scene shows it.
@@ -294,9 +325,11 @@ async function learnLang($: EngineInterface): Promise<void> {
 
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
-    const [oldScene, oldMode, oldLang, oldClock] = await Promise.all([stored($, 'scene'), stored($, 'mode'), stored($, 'lang'), stored($, 'clock')])
-    scene = sceneOf(oldScene) ?? 'nordpol'
-    mode = modeOf(oldMode) ?? 'on'
+    const [last, oldLang, oldClock] = await Promise.all([stored($, 'scene'), stored($, 'lang'), stored($, 'clock')])
+    const { value: own } = await $.state.get(choice).catch(() => ({ value: undefined }))
+    isChosen = own !== undefined
+    scene = sceneOf(own?.scene ?? last) ?? 'nordpol'
+    mode = own === undefined ? 'off' : (modeOf(own.mode) ?? 'on')
     lang = langOf(oldLang) ?? 'en'
     clock = { isTwelve: oldClock === '12' }
     if (mode !== 'off') {
@@ -317,6 +350,11 @@ export const register: Register = on => {
       }
       await refresh($)
     })
+    $.clock.every(GLANCE_MS, async () => {
+      if (mood.isWorking || compacted !== undefined) {
+        await glance($)
+      }
+    })
     // A window that was loaded anew has lost the picture, and a session at rest has no change that would bring it back.
     $.clock.every(KEEP_MS, () => {
       if (mode !== 'off') {
@@ -327,7 +365,7 @@ export const register: Register = on => {
   })
 
   on('session.measure', async ($, e, next) => {
-    await take($, readUsage(e, limit))
+    await takeUsage($, e)
     return next(e)
   })
 
@@ -341,18 +379,29 @@ export const register: Register = on => {
     if (e.agentId !== undefined || e.trigger === 'precompute') {
       return next(e)
     }
+    const before = await $.session.usage().catch(() => undefined)
     await feel($, { isPacking: true })
     try {
-      return await next(e)
+      const done = await next(e)
+      if (done.skip === undefined) {
+        const after = await $.session.usage({ breakdown: 'summary' }).catch(() => undefined)
+        compacted = compactedTo(before?.context.tokens, done.tokensAfter, after?.context.breakdown)
+      }
+      return done
     } finally {
-      await feel($, { isPacking: false })
-      void measure($)
+      mood = { ...mood, isPacking: false }
+      await measure($)
+      await refresh($)
     }
   })
 
   on('turn.start', async ($, e, next) => {
     if (e.agentId === undefined) {
       await feel($, { isWorking: true, isAsking: false })
+      // After /clear the conversation has forgotten the choice, and the next reload would too.
+      if (isChosen && (await $.state.get(choice).catch(() => undefined))?.value === undefined) {
+        void keep($)
+      }
       // The limit may have been changed since: in a file, or with another model.
       void measure($)
     }
@@ -442,21 +491,21 @@ export const register: Register = on => {
     if (act !== undefined) {
       if (mode !== 'on') {
         mode = 'on'
-        await $.store.set('mode', mode)
+        await keep($)
         await show($)
       }
       void play($, act)
       return { text: words.isDemo }
     }
     const toMode = modeOf(wanted)
-    // Nothing typed: the next scene in the row.
-    const toScene = wanted === '' ? SCENES[(SCENES.indexOf(scene) + 1) % SCENES.length] : sceneOf(wanted)
+    // Nothing typed: the next scene in the row, or the last one used anywhere if this session has none yet.
+    const toScene = wanted === '' && !isChosen ? scene : wanted === '' ? SCENES[(SCENES.indexOf(scene) + 1) % SCENES.length] : sceneOf(wanted)
     if (toMode === undefined && toScene === undefined) {
       return { text: `${words.noSuch}: ${SCENES.join(', ')}.` }
     }
     mode = toMode ?? (mode === 'off' ? 'on' : mode)
     scene = toScene ?? scene
-    await Promise.all([$.store.set('mode', mode), $.store.set('scene', scene)])
+    await Promise.all([keep($), $.store.set('scene', scene)])
     if (mode === 'off') {
       await $.theme.clear()
       return { text: words.isOff }

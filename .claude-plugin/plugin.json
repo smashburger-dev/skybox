@@ -1,6 +1,7 @@
 {
   "name": "skybox",
-  "version": "1.3.0",
+  "version": "1.3.1",
+  "types": "./types/index.d.ts",
   "description": "Nine living pixel-art skies behind Claude Code. Your context window and your 5-hour limit are part of the scenery. Switch with /skybox.",
   "author": {
     "name": "Noa"

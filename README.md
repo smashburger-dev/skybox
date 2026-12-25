@@ -161,6 +161,8 @@ You don't have to wait for a limit to see this: `/skybox demo` plays all three.
 | `/skybox off` | Your usual look |
 | `/skybox on` | Back to the last scene |
 
+Every session has a sky of its own and keeps it when you reopen it. A session in which you have not run `/skybox` keeps the app's usual look.
+
 ## How it is made
 
 Each scene is one shader. It draws a small picture, reduces it to a palette of at most 64 colors, and dithers it on a grid of two-pixel cells. The strips above are those palettes. There are no image files and no video at runtime.
@@ -177,7 +179,7 @@ cd art && bun build.mjs tokyo
 
 ## Deutsch
 
-Skybox legt neun bewegte Pixel-Art-Himmel hinter Claude Code. Links oben steht, wie voll dein Kontext ist, rechts oben dein 5-Stunden-Limit. `/skybox` wechselt zur nächsten Szene (`/szene` geht auch), `/skybox standbild` hält das Bild an, `/skybox aus` schaltet es ab. Ist das Limit voll, wird es in der Szene Nacht, und rechts steht die Uhrzeit des Resets. Danach wacht sie wieder auf. `/skybox demo` zeigt das sofort. Die Beschriftung folgt der Sprache von Claude Code oder deines Systems.
+Skybox legt neun bewegte Pixel-Art-Himmel hinter Claude Code. Links oben steht, wie voll dein Kontext ist, rechts oben dein 5-Stunden-Limit. `/skybox` wechselt zur nächsten Szene (`/szene` geht auch), `/skybox standbild` hält das Bild an, `/skybox aus` schaltet es ab. Ist das Limit voll, wird es in der Szene Nacht, und rechts steht die Uhrzeit des Resets. Danach wacht sie wieder auf. `/skybox demo` zeigt das sofort. Jede Session behält ihre eigene Szene. Ohne `/skybox` bleibt sie beim normalen Aussehen. Die Beschriftung folgt der Sprache von Claude Code oder deines Systems.
 
 ## License
 
