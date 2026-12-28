@@ -12,7 +12,7 @@ Every scene targets `< 1 ms` steady-state GPU frame time at 1728x1050 DPR 2 on M
 - Minimize WebGL program count: merge consecutive `shapes()` passes that share `into: PIX`, `draw`, and `blend` using instance-ID dispatch, preserving exact draw order.
 - Respect top-down compiler accumulation: keep `art/src/kit/head.ts` lean; keep `/*TEXT*/`, `GLYPH`, `/*PALETTE*/`, `PAIRS`, and `PAINT` in `art/src/kit/ink.ts` at the end; place scene-specific helpers directly above the first pass that uses them so earlier passes compile zero dead GLSL.
 - Size each `shapes()` pass `cover` for worst-case simultaneous active instances (including rapid triple-clicks at `press(0..2)`), since exceeding `cover` culls the whole pass for that frame at zero runtime savings.
-- Keep plugin startup light: lazy-load `hooks/stills/<id>.ts` through `loadStill(id)` in `hooks/register.tsx` using static literal `import(...)` branches, and run independent `session.start` reads together in `Promise.all`.
+- Keep plugin startup light: run independent `session.start` reads together in `Promise.all`. Import `hooks/stills/<id>.ts` with import declarations only: Claude Code refuses a hooks module that contains `import(...)`, and then nothing loads.
 
 ## Visual and interactive standard
 
@@ -28,8 +28,9 @@ Every scene holds strict craft and responsiveness invariants while staying compl
 ## Adding or editing a scene
 
 1. Author `art/src/<id>.ts` and `art/src/<id>.pal`, then build with `cd art && bun build.mjs <id>`. Keep `hooks/scenes/<id>.ts` strictly generated.
-2. For a new scene, register it in `hooks/stills/<id>.ts`, `hooks/dials.ts`, `hooks/looks.ts`, `hooks/words.ts`, and `hooks/register.tsx` (`SCENES`, `NAMES`, `loadStill`, `<Shader module="./scenes/<id>.ts" />`).
+2. For a new scene, register it in `hooks/stills/<id>.ts`, `hooks/dials.ts`, `hooks/looks.ts`, `hooks/words.ts`, and `hooks/register.tsx` (the import, `STILLS`, `SCENES`, `NAMES`, `<Shader module="./scenes/<id>.ts" />`).
 3. Verify before finishing:
+   - `claude plugin validate .` and `claude plugin test .` pass with a current Claude Code. They also catch a name declared twice in a shader.
    - Affected `hooks/scenes/*.ts` rebuilt from `art/src/*`.
    - Zero `OVER` entries in `cover` checks across narrow, standard, and ultrawide windows, including compaction, exhaustion, refill, hover, and rapid multi-presses.
    - Frame time `< 1 ms` steady-state (hard ceiling `4 ms`).

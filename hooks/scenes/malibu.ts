@@ -975,7 +975,7 @@ const flag = (q: vec2, t: number): vec4 => {
 }
 const LEAP = 1.5
 // Houses, surfers, dolphins and lifeguard stand/palms, drawn in that order.
-const coast = shapes({ count: 4, instances: 29, draw: 'strip', into: PIX, cover: 0.77 }, (v: number, i: number) => {
+const beachside = shapes({ count: 4, instances: 29, draw: 'strip', into: PIX, cover: 0.77 }, (v: number, i: number) => {
   if (i < 13.5) {
     const own = hash(vec2(i, 33))
     const c = -0.2 - 0.047 * i - 0.02 * own
@@ -1125,7 +1125,8 @@ const coast = shapes({ count: 4, instances: 29, draw: 'strip', into: PIX, cover:
     const on = wake * fleck * smoothstep(24, 9, q.x)
     return afterDark(vec4(vec3(0.95, 0.85, 0.8) * on, on), 0.9, 0)
   }
-  const q = vec2(floor((p.point - p.a.xy) / p.a.z))
+  // Both lie on the middle of a pixel: without the small push the stand would fall a pixel up or down by a rounding error.
+  const q = vec2(floor((p.point - p.a.xy) / p.a.z + 0.1))
   const t = p.b.x
   if (p.a.w < 0.5 || p.a.w > 1.5) {
     // A palm: a leaning, ringed trunk, and fronds that hang to both sides and stir.
@@ -1268,4 +1269,4 @@ const plankton = shapes({ count: 1, instances: 640, draw: 'points', into: PIX, c
   return { at: onto(snap(at)), size: own > 0.25 ? 2 : 1, a: vec4(mix(vec3(0.12, 0.8, 0.9), vec3(0.75, 1, 1), clamp(lap - 0.5, 0, 1)), min(0.3 + lap, 1) * packing() * (0.7 + 0.3 * sin(time * 3 + i))), hide: packing() < 0.02 }
 }, (p: Spot): vec4 => vec4(p.a.rgb * p.a.a, p.a.a))
 
-export default shader({ fps: 30, passes: [GLYPH, PAIRS, PULSE, STAGE, PIX, plankton, coast, trails, gusts, instruments, PAINT, view] })
+export default shader({ fps: 30, passes: [GLYPH, PAIRS, PULSE, STAGE, PIX, plankton, beachside, trails, gusts, instruments, PAINT, view] })
