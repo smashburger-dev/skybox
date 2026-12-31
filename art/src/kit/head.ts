@@ -6,8 +6,9 @@ import {
 // What the mod sends. Percentages below zero mean "not known yet". `free` is thousands of tokens. `reset` is the time of day in
 // minutes, or from 2000 up a date, 40 times its first number plus its second. `work` is 1 while Claude works and -1 while it
 // waits for the person. `pack` is 1 while it compacts the conversation, 2 while the limit is used up, 3 when it has just been
-// filled again. `lang` picks the words; 7 more means a clock of twelve hours, 14 more that the week is the limit shown.
-const live = values({ ctx: [-10, 100], five: [-10, 100], week: [-10, 100], free: [0, 1023], reset: [-10, 3300], work: [-1, 1], pack: [0, 3], lang: [0, 27] })
+// filled again. `lang` picks the words; 7 more means a clock of twelve hours, 14 more that the week is the limit shown,
+// 28 a spending limit, 42 that there is none. Then `reset` holds what the session has cost, in cents and from 10000 on.
+const live = values({ ctx: [-10, 100], five: [-10, 100], week: [-10, 100], free: [0, 1023], reset: [-10, 1010000], work: [-1, 1], pack: [0, 3], lang: [0, 55] })
 
 const busy = (): number => max(live.work, 0)
 const asking = (): number => max(-1 * live.work, 0)

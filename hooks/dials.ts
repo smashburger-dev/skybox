@@ -1,5 +1,5 @@
 import { LABELS, LETTERS } from './letters.js'
-import { type Clock, type Readings, at as readingsAt, mainLimit, resetText } from './readings.js'
+import { type Clock, type Kind, type Readings, at as readingsAt, costText, mainLimit, resetText } from './readings.js'
 import type { Lang, SceneId } from './words.js'
 
 // The instruments of the still scenes, each a smaller drawing of what the shader shows. Lengths are the still's units,
@@ -300,37 +300,42 @@ const balloons: Dial = ({ x, wide, hem, side }, full, bright, deep) => {
 
 const DIALS: Record<SceneId, Dial> = { nordpol: curtain, newyork: flights, tokyo: speedometer, malibu: cloud, fuji: gusts, teton: flock, shanghai: dragon, rio: kites, paris: balloons }
 
-function instrument(id: SceneId, place: Place, level: number | undefined, name: string, lines: readonly string[], about = ''): string {
+function instrument(id: SceneId, place: Place, level: number | undefined, name: string, lines: readonly string[], about = '', sum?: string): string {
   const { x, hem, side } = place
   const [bright, deep] = level !== undefined && level >= 89 ? RED : level !== undefined && level >= 72 ? GOLD : CALM[id][side]
-  const figure = level === undefined ? '-' : about + String(Math.round(level))
+  // A sum of money stands in for the level.
+  const figure = sum ?? (level === undefined ? '-' : about + String(Math.round(level)))
   const top = hem + 7
   return (
     DIALS[id](place, (level ?? 0) / 100, bright, deep) +
     `<path fill="#fffaf0" d="${write(figure, x, top, 1.5)}"/>` +
-    (level === undefined ? '' : `<path fill="#dde6f4" d="${write('%', x + figure.length * 9, top, PX)}"/>`) +
+    (level === undefined || sum !== undefined ? '' : `<path fill="#dde6f4" d="${write('%', x + figure.length * 9, top, PX)}"/>`) +
     [name, ...lines].map((line, i) => `<path fill="${i === 0 ? '#e4ecf8' : '#bccae0'}" d="${write(line, x, top + 13 + i * 5, PX)}"/>`).join('')
   )
 }
 
+const nameOf = (kind: Kind, lang: Lang): string => LABELS[lang][{ hours: 1, week: 4, spend: 5, cost: 6 }[kind]] ?? ''
+
 /** Both instruments, in the margins of a window or side by side on a phone. */
 export function dials(id: SceneId, given: Readings, now: number, isPhone: boolean, lang: Lang, clock: Clock): string {
   const readings = readingsAt(given, now)
-  const { limit, isWeek } = mainLimit(readings)
-  const [context, hours, freeWord, resetWord, weekWord] = LABELS[lang]
+  const { limit, kind } = mainLimit(readings)
+  const [context, , freeWord, resetWord, weekWord] = LABELS[lang]
   const free = readings.free === undefined ? [] : [`${Math.round(readings.free / 1000)}K ${freeWord}`]
   const reset = limit?.resetsAt === undefined ? [] : [`${resetWord} ${resetText(limit.resetsAt, now, clock).replace('.', '-').replace('/', '-')}`]
-  const week = readings.week === undefined || isWeek ? [] : [`${weekWord} ${Math.round(readings.week.used)}%`]
+  const week = readings.week === undefined || kind === 'week' ? [] : [`${weekWord} ${Math.round(readings.week.used)}%`]
   const left: Place = isPhone ? { x: 13, wide: 48, hem: 54, side: 0 } : { x: 79, wide: 62, hem: 52, side: 0 }
   const right: Place = isPhone ? { x: 74, wide: 48, hem: 54, side: 1 } : { x: 355, wide: 66, hem: 52, side: 1 }
-  return instrument(id, left, readings.context, context, free) + instrument(id, right, limit === undefined ? undefined : limit.used >= 100 ? 100 : Math.min(99, limit.used), isWeek ? weekWord : hours, [...reset, ...week])
+  const sum = kind === 'cost' && readings.cost !== undefined ? costText(readings.cost) : undefined
+  const level = sum !== undefined ? 0 : limit === undefined ? undefined : limit.used >= 100 ? 100 : Math.min(99, limit.used)
+  return instrument(id, left, readings.context, context, free) + instrument(id, right, level, nameOf(kind, lang), [...reset, ...week], '', sum)
 }
 
 /** What the still under a shader says: levels in tens, and when the limit begins anew. It holds until one is off by ten. */
-export type Rough = { context?: number; limit?: number; isWeek: boolean; reset?: string }
+export type Rough = { context?: number; limit?: number; kind: Kind; reset?: string; cost?: string }
 export function roughOf(given: Readings, now: number, clock: Clock, last?: Rough): Rough {
   const readings = readingsAt(given, now)
-  const { limit, isWeek } = mainLimit(readings)
+  const { limit, kind } = mainLimit(readings)
   const tens = (used: number | undefined, before: number | undefined): number | undefined => {
     if (used === undefined || used >= 100) {
       return used === undefined ? undefined : 100
@@ -338,21 +343,21 @@ export function roughOf(given: Readings, now: number, clock: Clock, last?: Rough
     return before !== undefined && before < 100 && Math.abs(used - before) < 10 ? before : Math.min(90, Math.round(used / 10) * 10)
   }
   const reset = limit?.resetsAt === undefined ? undefined : resetText(limit.resetsAt, now, clock).replace('.', '-').replace('/', '-')
-  return { context: tens(readings.context, last?.context), limit: tens(limit?.used, isWeek === last?.isWeek ? last.limit : undefined), isWeek, reset }
+  return { context: tens(readings.context, last?.context), limit: tens(limit?.used, kind === last?.kind ? last.limit : undefined), kind, reset, ...(kind === 'cost' && readings.cost !== undefined ? { cost: `$${Math.round(readings.cost)}` } : {}) }
 }
 
 /**
  * Both instruments one above the other at the left, for the still that stands in when the app stops a shader. That still cannot
  * know what lies over it: there they are clear of a sidebar, of a pane at the right and of the conversation.
  */
-export function roughDials(id: SceneId, { context, limit, isWeek, reset }: Rough, lang: Lang): string {
-  const [first, hours, , resetWord, weekWord] = LABELS[lang]
+export function roughDials(id: SceneId, { context, limit, kind, reset, cost }: Rough, lang: Lang): string {
+  const [first, , , resetWord] = LABELS[lang]
   const about = (level: number | undefined): string => (level === undefined || level === 0 || level === 100 ? '' : '~')
   // The left of a picture may be bright, so a little dusk lies behind the words.
   const dusk = [44, 110].map((hem, n) => `<rect x="86" y="${hem + 3}" width="46" height="${n === 0 ? 24 : 28}" rx="6" fill="#140f24" fill-opacity="0.5"/>`).join('')
   return (
     dusk +
     instrument(id, { x: 90, wide: 52, hem: 44, side: 0 }, context, first, [], about(context)) +
-    instrument(id, { x: 90, wide: 52, hem: 110, side: 1 }, limit, isWeek ? weekWord : hours, reset === undefined ? [] : [`${resetWord} ${reset}`], about(limit))
+    instrument(id, { x: 90, wide: 52, hem: 110, side: 1 }, cost === undefined ? limit : 0, nameOf(kind, lang), reset === undefined ? [] : [`${resetWord} ${reset}`], about(limit), cost === undefined ? undefined : `~${cost}`)
   )
 }

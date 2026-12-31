@@ -1,4 +1,4 @@
-import { type Clock, type Readings, at, mainLimit, resetText } from './readings.js'
+import { type Clock, type Readings, at, costText, mainLimit, resetText } from './readings.js'
 
 /** In the order the shaders number them. */
 export const LANGS = ['en', 'de', 'fr', 'es', 'it', 'pt', 'nl'] as const
@@ -13,6 +13,8 @@ type Words = {
   free: string
   reset: string
   week: string
+  spend: string
+  cost: string
   help: string
   isOff: string
   isStill: string
@@ -23,13 +25,13 @@ type Words = {
 }
 
 const WORDS: Record<Lang, Words> = {
-  en: { context: 'Context', hours: '5 hours', unknown: 'nothing measured yet', used: 'used', free: 'tokens left', reset: 'resets at', week: 'week', help: 'Changes the sky: a scene, or on, off, still', isOff: 'Skybox is off. /skybox on brings it back.', isStill: 'The scene stands still, the readings go on.', noSuch: 'No such scene. There are', isDemo: 'A preview with made-up readings.', isSpent: 'Limit used up', isFilled: 'The limit is filled again' },
-  de: { context: 'Kontext', hours: '5 Stunden', unknown: 'noch keine Messung', used: 'belegt', free: 'Tokens frei', reset: 'Reset', week: 'Woche', help: 'Wechselt den Himmel: eine Szene oder an, aus, standbild', isOff: 'Skybox ist aus. Mit /skybox an kommt es zurück.', isStill: 'Die Szene steht still, die Anzeigen laufen weiter.', noSuch: 'Diese Szene gibt es nicht. Es gibt', isDemo: 'Vorschau mit erfundenen Werten.', isSpent: 'Limit erreicht', isFilled: 'Das Limit ist wieder frei' },
-  fr: { context: 'Contexte', hours: '5 heures', unknown: 'pas encore de mesure', used: 'utilisés', free: 'tokens libres', reset: 'reset à', week: 'semaine', help: 'Change le ciel : une scène, ou on, off, still', isOff: 'Skybox est désactivé. /skybox on le ramène.', isStill: 'La scène est figée, les mesures continuent.', noSuch: 'Cette scène n’existe pas. Il y a', isDemo: 'Aperçu avec des valeurs inventées.', isSpent: 'Limite atteinte', isFilled: 'La limite est de nouveau libre' },
-  es: { context: 'Contexto', hours: '5 horas', unknown: 'sin medición todavía', used: 'usado', free: 'tokens libres', reset: 'reset', week: 'semana', help: 'Cambia el cielo: una escena, o on, off, still', isOff: 'Skybox está apagado. /skybox on lo trae de vuelta.', isStill: 'La escena está quieta, las lecturas siguen.', noSuch: 'Esa escena no existe. Hay', isDemo: 'Vista previa con valores inventados.', isSpent: 'Límite agotado', isFilled: 'El límite vuelve a estar libre' },
-  it: { context: 'Contesto', hours: '5 ore', unknown: 'ancora nessuna misura', used: 'usato', free: 'token liberi', reset: 'reset', week: 'settimana', help: 'Cambia il cielo: una scena, oppure on, off, still', isOff: 'Skybox è spento. /skybox on lo riporta.', isStill: 'La scena è ferma, le misure continuano.', noSuch: 'Questa scena non esiste. Ci sono', isDemo: 'Anteprima con valori inventati.', isSpent: 'Limite esaurito', isFilled: 'Il limite è di nuovo libero' },
-  pt: { context: 'Contexto', hours: '5 horas', unknown: 'ainda sem medição', used: 'usado', free: 'tokens livres', reset: 'reset', week: 'semana', help: 'Muda o céu: uma cena, ou on, off, still', isOff: 'O Skybox está desligado. /skybox on traz de volta.', isStill: 'A cena está parada, as leituras continuam.', noSuch: 'Essa cena não existe. Há', isDemo: 'Prévia com valores inventados.', isSpent: 'Limite esgotado', isFilled: 'O limite está livre de novo' },
-  nl: { context: 'Context', hours: '5 uur', unknown: 'nog niets gemeten', used: 'gebruikt', free: 'tokens over', reset: 'reset', week: 'week', help: 'Wisselt de lucht: een scène, of on, off, still', isOff: 'Skybox is uit. /skybox on brengt het terug.', isStill: 'De scène staat stil, de standen lopen door.', noSuch: 'Die scène bestaat niet. Er zijn', isDemo: 'Voorbeeld met verzonnen standen.', isSpent: 'Limiet bereikt', isFilled: 'De limiet is weer vrij' },
+  en: { context: 'Context', hours: '5 hours', unknown: 'nothing measured yet', used: 'used', free: 'tokens left', reset: 'resets at', week: 'week', spend: 'Spending limit', cost: 'This session', help: 'Changes the sky: a scene, or on, off, still', isOff: 'Skybox is off. /skybox on brings it back.', isStill: 'The scene stands still, the readings go on.', noSuch: 'No such scene. There are', isDemo: 'A preview with made-up readings.', isSpent: 'Limit used up', isFilled: 'The limit is filled again' },
+  de: { context: 'Kontext', hours: '5 Stunden', unknown: 'noch keine Messung', used: 'belegt', free: 'Tokens frei', reset: 'Reset', week: 'Woche', spend: 'Ausgabenlimit', cost: 'Diese Sitzung', help: 'Wechselt den Himmel: eine Szene oder an, aus, standbild', isOff: 'Skybox ist aus. Mit /skybox an kommt es zurück.', isStill: 'Die Szene steht still, die Anzeigen laufen weiter.', noSuch: 'Diese Szene gibt es nicht. Es gibt', isDemo: 'Vorschau mit erfundenen Werten.', isSpent: 'Limit erreicht', isFilled: 'Das Limit ist wieder frei' },
+  fr: { context: 'Contexte', hours: '5 heures', unknown: 'pas encore de mesure', used: 'utilisés', free: 'tokens libres', reset: 'reset à', week: 'semaine', spend: 'Limite de dépenses', cost: 'Cette session', help: 'Change le ciel : une scène, ou on, off, still', isOff: 'Skybox est désactivé. /skybox on le ramène.', isStill: 'La scène est figée, les mesures continuent.', noSuch: 'Cette scène n’existe pas. Il y a', isDemo: 'Aperçu avec des valeurs inventées.', isSpent: 'Limite atteinte', isFilled: 'La limite est de nouveau libre' },
+  es: { context: 'Contexto', hours: '5 horas', unknown: 'sin medición todavía', used: 'usado', free: 'tokens libres', reset: 'reset', week: 'semana', spend: 'Límite de gasto', cost: 'Esta sesión', help: 'Cambia el cielo: una escena, o on, off, still', isOff: 'Skybox está apagado. /skybox on lo trae de vuelta.', isStill: 'La escena está quieta, las lecturas siguen.', noSuch: 'Esa escena no existe. Hay', isDemo: 'Vista previa con valores inventados.', isSpent: 'Límite agotado', isFilled: 'El límite vuelve a estar libre' },
+  it: { context: 'Contesto', hours: '5 ore', unknown: 'ancora nessuna misura', used: 'usato', free: 'token liberi', reset: 'reset', week: 'settimana', spend: 'Limite di spesa', cost: 'Questa sessione', help: 'Cambia il cielo: una scena, oppure on, off, still', isOff: 'Skybox è spento. /skybox on lo riporta.', isStill: 'La scena è ferma, le misure continuano.', noSuch: 'Questa scena non esiste. Ci sono', isDemo: 'Anteprima con valori inventati.', isSpent: 'Limite esaurito', isFilled: 'Il limite è di nuovo libero' },
+  pt: { context: 'Contexto', hours: '5 horas', unknown: 'ainda sem medição', used: 'usado', free: 'tokens livres', reset: 'reset', week: 'semana', spend: 'Limite de gastos', cost: 'Esta sessão', help: 'Muda o céu: uma cena, ou on, off, still', isOff: 'O Skybox está desligado. /skybox on traz de volta.', isStill: 'A cena está parada, as leituras continuam.', noSuch: 'Essa cena não existe. Há', isDemo: 'Prévia com valores inventados.', isSpent: 'Limite esgotado', isFilled: 'O limite está livre de novo' },
+  nl: { context: 'Context', hours: '5 uur', unknown: 'nog niets gemeten', used: 'gebruikt', free: 'tokens over', reset: 'reset', week: 'week', spend: 'Bestedingslimiet', cost: 'Deze sessie', help: 'Wisselt de lucht: een scène, of on, off, still', isOff: 'Skybox is uit. /skybox on brengt het terug.', isStill: 'De scène staat stil, de standen lopen door.', noSuch: 'Die scène bestaat niet. Er zijn', isDemo: 'Voorbeeld met verzonnen standen.', isSpent: 'Limiet bereikt', isFilled: 'De limiet is weer vrij' },
 }
 export const wordsOf = (lang: Lang): Words => WORDS[lang]
 
@@ -151,13 +153,16 @@ export function contextLine(readings: Readings, lang: Lang): string {
 export function limitLine(readings: Readings, now: number, lang: Lang, clock: Clock): string {
   const w = WORDS[lang]
   const current = at(readings, now)
-  const { limit, isWeek } = mainLimit(current)
-  const name = isWeek ? w.week.charAt(0).toUpperCase() + w.week.slice(1) : w.hours
+  const { limit, kind } = mainLimit(current)
+  if (kind === 'cost' && current.cost !== undefined) {
+    return `${w.cost}: ${costText(current.cost)}`
+  }
+  const name = kind === 'week' ? w.week.charAt(0).toUpperCase() + w.week.slice(1) : kind === 'spend' ? w.spend : w.hours
   if (limit === undefined) {
     return `${name}: ${w.unknown}`
   }
   const reset = limit.resetsAt === undefined ? '' : `, ${w.reset} ${resetText(limit.resetsAt, now, clock)}`
-  const week = current.week === undefined || isWeek ? '' : `, ${w.week} ${Math.round(current.week.used)} %`
+  const week = current.week === undefined || kind === 'week' ? '' : `, ${w.week} ${Math.round(current.week.used)} %`
   return `${name}: ${limit.used >= 100 ? w.isSpent : `${Math.min(99, Math.round(limit.used))} %`}${reset}${week}`
 }
 

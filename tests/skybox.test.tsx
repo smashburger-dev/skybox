@@ -2,8 +2,9 @@ import type { TestBody } from 'claude-code/testing'
 import { expect, test } from 'claude-code/testing'
 
 import { dials, roughDials, roughOf } from '../hooks/dials.js'
+import { LABELS, LETTERS } from '../hooks/letters.js'
 import { lookOf } from '../hooks/looks.js'
-import { type Readings, at, mainLimit, compactedTo, isAnswered, nextReset, readUsage, resetText, shaderValues } from '../hooks/readings.js'
+import { type Readings, at, costText, mainLimit, compactedTo, isAnswered, nextReset, readUsage, resetText, shaderValues, tally } from '../hooks/readings.js'
 import { LANGS, type SceneId, contextLine, isTwelveIn, langOf, limitLine, pressLine } from '../hooks/words.js'
 
 // Noon where the test runs, so that every reset below falls on the same day everywhere.
@@ -164,7 +165,7 @@ test('the still under a shader carries readings in tens, and stays the same stri
   expect([rough.context, rough.limit, rough.reset]).toEqual([100, 50, '13:35'])
   for (const id of IDS) {
     for (const lang of LANGS) {
-      const drawing = roughDials(id, { context: 100, limit: 90, isWeek: false, reset: '12:59 PM' }, lang)
+      const drawing = roughDials(id, { context: 100, limit: 90, kind: 'hours', reset: '12:59 PM' }, lang)
       expect(drawing.length < 22_000).toBe(true)
       expect(drawing.includes('NaN')).toBe(false)
     }
@@ -281,8 +282,70 @@ test('a plan without a five-hour window shows its week, with a date while it is 
 
 test('a week that is used up comes before five hours that are not', () => {
   const full: Readings = { fiveHour: { used: 12, resetsAt: NOW + MINUTE }, week: { used: 100, resetsAt: NOW + 5 * MINUTE } }
-  expect(mainLimit(full)).toEqual({ limit: { used: 100, resetsAt: NOW + 5 * MINUTE }, isWeek: true })
+  expect(mainLimit(full)).toEqual({ limit: { used: 100, resetsAt: NOW + 5 * MINUTE }, kind: 'week' })
   expect(nextReset(full, NOW)).toBe(NOW + MINUTE)
+})
+
+test('a spending limit stands in where a company has set one in place of the windows', () => {
+  const resetsAt = new Date(2027, 0, 1, 0, 0).getTime()
+  const readings = readUsage({ context: CONTEXT, rateLimits: [{ kind: 'spend_limit', percentUsed: 37.5, resetsAt: new Date(resetsAt).toISOString() }] })
+  expect(mainLimit(readings)).toEqual({ limit: { used: 37.5, resetsAt }, kind: 'spend' })
+  expect(shaderValues(readings, NOW, CALM, 1, DAY)).toEqual({ ctx: 21, five: 38, week: -10, free: 790, reset: 2000 + 1 * 40 + 1, work: 0, pack: 0, lang: 29 })
+  expect(limitLine(readings, NOW, 'de', DAY)).toBe('Ausgabenlimit: 38 %, Reset 1.01')
+  // It may be overdrawn. Used up, it comes before a window that is not.
+  const over = readUsage({ context: CONTEXT, rateLimits: [...LIMITS, { kind: 'spend_limit', percentUsed: 112 }] })
+  expect(mainLimit(over)).toEqual({ limit: { used: 100 }, kind: 'spend' })
+  expect(mainLimit(readUsage({ context: CONTEXT, rateLimits: [...LIMITS, { kind: 'spend_limit', percentUsed: 12 }] })).kind).toBe('hours')
+  expect(nextReset(readings, NOW)).toBe(resetsAt)
+  expect(at(readings, resetsAt).spend).toEqual({ used: 0 })
+})
+
+test('an account without any limit shows what the session costs, in every size of sum', () => {
+  const sum = (cost: number) => shaderValues({ context: 21, cost }, NOW, CALM, 0, HALF_DAY)
+  expect(sum(3.42)).toEqual({ ctx: 21, five: 0, week: -10, free: 0, reset: 10_342, work: 0, pack: 0, lang: 49 })
+  expect([sum(0.004).reset, sum(1234.56).reset, sum(20_000).reset]).toEqual([10_000, 133_456, 1_009_900])
+  expect([0.004, 3.4, 99.99, 99.996, 1234.56].map(costText)).toEqual(['$0.00', '$3.40', '$99.99', '$100', '$1235'])
+  expect(limitLine({ cost: 3.42 }, NOW, 'de', DAY)).toBe('Diese Sitzung: $3.42')
+  // The stills leave out a letter they do not have, and $3.42 must not read as $342.
+  expect([...new Set([...'~$0123456789.', ...Object.values(LABELS).flat().join('')])].filter(letter => letter !== ' ' && LETTERS[letter] === undefined)).toEqual([])
+  for (const lang of LANGS) {
+    for (const id of IDS) {
+      expect(roughDials(id, roughOf({ context: 20, cost: 3.42 }, NOW, DAY), lang)).not.toMatch(/undefined|NaN/)
+      expect(dials(id, { context: 20, cost: 3.42 }, NOW, true, lang, DAY)).not.toMatch(/undefined|NaN/)
+    }
+  }
+})
+
+test('the cost is shown only once an answer has come without a limit', () => {
+  const of = (usd: number, rateLimits: typeof LIMITS = []) => ({ rateLimits, cost: { usd } })
+  // A resumed session has a cost before its first answer, and its limits are not known yet.
+  const resumed = tally({ hasLimits: false }, of(12.3))
+  expect(resumed.cost).toBeUndefined()
+  expect(tally(resumed.ledger, of(12.5)).cost).toBe(12.5)
+  // With a limit once seen, a reading without one does not turn the gauge into a sum.
+  const known = tally(resumed.ledger, of(12.5, LIMITS))
+  expect([known.cost, tally(known.ledger, of(13)).cost]).toEqual([undefined, undefined])
+  // After /clear the cost starts over.
+  const cleared = tally(resumed.ledger, of(0))
+  expect([cleared.cost, tally(cleared.ledger, of(0.02)).cost]).toEqual([undefined, 0.02])
+  expect(tally({ hasLimits: false }, { rateLimits: [] })).toEqual({ ledger: { hasLimits: false } })
+})
+
+test('a session of an account without limits goes from unknown to its cost', async ($, on) => {
+  const seen = engine(on)
+  seen.usage = { ...USAGE, rateLimits: [], cost: { usd: 0 } } as never
+  await $.session.start(START)
+  await settle()
+  const values = async () => {
+    const ui = await $.ui.mount({ ...sky('paris'), surface: 'desktop' })
+    const shader = await ui.find({ type: 'Shader' })
+    await ui.unmount()
+    return shader?.props.values as Record<string, number>
+  }
+  expect([(await values())['five'], (await values())['reset']]).toEqual([-10, -10])
+  await $.session.measure({ context: CONTEXT, rateLimits: [], cost: { usd: 0.37 }, changed: ['cost'] } as never)
+  await settle()
+  expect([(await values())['five'], (await values())['reset'], (await values())['lang']]).toEqual([0, 10_037, 42])
 })
 
 test('a time reads as the system writes it', () => {

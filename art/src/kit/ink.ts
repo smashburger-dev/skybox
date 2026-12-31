@@ -43,7 +43,7 @@ const capital = (id: number, x: number, y: number): number => {
 }
 // The letter at place j of a word of the person's language.
 const letter = (word: number, j: number): number => {
-  const row = WORDS.at(LEXICON + mod(floor(live.lang + 0.5), 7) * 2 + (word > 2.5 ? 1 : 0))
+  const row = WORDS.at(LEXICON + mod(floor(live.lang + 0.5), 7) * 3 + floor(word / 3 + 0.01))
   const at = mod(word, 3)
   const w = WORDS.at(at < 0.5 ? row.x : at < 1.5 ? row.y : row.z)
   const k = mod(j, 4)
@@ -80,8 +80,9 @@ const instruments = shapes({ count: 4, instances: 2, draw: 'strip', into: PIX, c
   const wide = max(g.y - g.x, 1)
   // How near a pointer is, which brings out the finer print and the marks.
   let near = 0
-  // What the figure shows: 0 the level, 1 the lying eight, 2 the time at which a used-up limit is filled again.
-  const mode = i < 0.5 ? (live.pack > 0.5 && live.pack < 1.5 ? 1 : 0) : live.pack > 1.5 && live.pack < 2.5 && live.reset > -1 ? 2 : 0
+  // What the figure shows: 0 the level, 1 the lying eight, 2 the time at which a used-up limit is filled again,
+  // or a sum of money.
+  const mode = i < 0.5 ? (live.pack > 0.5 && live.pack < 1.5 ? 1 : 0) : live.reset > 9999 || live.pack > 1.5 && live.pack < 2.5 && live.reset > -1 ? 2 : 0
   for (const f of pointers) {
     const u = (f.at.x - g.x) / wide
     near = max(near, smoothstep(-0.15, 0, u) * smoothstep(1.15, 1, u) * smoothstep(0.6, 0.66, f.at.y / size.y) * smoothstep(0.5, 0, f.gone) * smoothstep(0, 0.25, f.age))
@@ -116,20 +117,24 @@ const instruments = shapes({ count: 4, instances: 2, draw: 'strip', into: PIX, c
   // The words, under the dial: the figure, its name, and in a wide window what is left. A place lies on one glyph at
   // most, so find which, and look once.
   // The time: two numbers with a mark between them. As a date the mark is a dot, or a stroke where the month comes first.
-  const isDate = live.reset > 1999
+  // A sum of money is written the same way: dollars, a dot and cents, which it leaves out from a hundred dollars on.
+  const isMoney = live.reset > 9999
+  const isDate = live.reset > 1999 && !isMoney
   const isTwelve = mod(floor(live.lang / 7 + 0.01), 2) > 0.5
-  const isWeek = live.lang > 13.5
-  const raw = isDate ? live.reset - 2000 : max(live.reset, 0)
-  const whole = floor(raw / (isDate ? 40 : 60) + 0.001)
-  const one = isTwelve && !isDate ? mod(whole + 11, 12) + 1 : whole
-  const two = raw - whole * (isDate ? 40 : 60)
-  const ones = isTwelve || isDate ? digits(one) : 2
+  const kind = floor(live.lang / 14 + 0.01)
+  const raw = isMoney ? live.reset - 10000 : isDate ? live.reset - 2000 : max(live.reset, 0)
+  const base = isMoney ? 100 : isDate ? 40 : 60
+  const whole = floor(raw / base + 0.001)
+  const isBig = isMoney && whole > 99.5
+  const one = isTwelve && !isDate && !isMoney ? mod(whole + 11, 12) + 1 : isBig ? floor(raw / base + 0.501) : whole
+  const two = raw - whole * base
+  const ones = isTwelve || isDate || isMoney ? digits(one) : 2
   const em = floor(emOf(g) / CELL) * CELL
   const foot = snap(vec2(g.x + 2, g.z - 0.034 * size.y - em * 1.06))
   const q = vec2((at - foot) / em)
   const n = floor(clamp(level, 0, 100) + 0.5)
   const count = known > 0.5 ? digits(n) : 1
-  const broad = isClock ? (ones + 2) * 0.78 + 0.34 : count * 0.78
+  const broad = isBig ? ones * 0.78 : isClock ? (ones + 2) * 0.78 + 0.34 : count * 0.78
   let mark = 9
   let id = BLANK
   let on = q
@@ -142,8 +147,8 @@ const instruments = shapes({ count: 4, instances: 2, draw: 'strip', into: PIX, c
       const isMark = i >= ones && q.x + 0.09 < from
       const m = vec2(q.x - ones * 0.78 - 0.07, q.y)
       if (isMark) {
-        mark = isDate ? (isTwelve ? toLine(m, vec2(-0.08, 0), vec2(0.1, 1)) : length(vec2(m.x, m.y - 0.04))) : min(length(vec2(m.x, m.y - 0.26)), length(vec2(m.x, m.y - 0.72)))
-      } else if (k > -0.5 && k < (i < ones ? ones : 2)) {
+        mark = isBig ? 9 : isMoney ? length(vec2(m.x, m.y - 0.04)) : isDate ? (isTwelve ? toLine(m, vec2(-0.08, 0), vec2(0.1, 1)) : length(vec2(m.x, m.y - 0.04))) : min(length(vec2(m.x, m.y - 0.26)), length(vec2(m.x, m.y - 0.72)))
+      } else if (k > -0.5 && k < (i < ones ? ones : isBig ? 0 : 2)) {
         id = i < ones ? digit(one, ones - 1 - k) : digit(two, 1 - k)
         on = vec2(q.x - (i < ones ? 0 : from) - k * 0.78, q.y)
       }
@@ -162,17 +167,17 @@ const instruments = shapes({ count: 4, instances: 2, draw: 'strip', into: PIX, c
   let cap = BLANK
   // In a narrow window the finer lines wait for the pointer.
   const isFine = g.w > 0.45 || near > 0.4
-  const numeral = row < 1.5 ? (side < 0.5 ? live.free : isClock ? 100 : live.reset) : live.week
-  const name = side < 0.5 ? 0 : isWeek ? 4 : 1
+  const numeral = row < 1.5 ? (side < 0.5 ? live.free : isMoney ? -1 : isClock ? 100 : live.reset) : live.week
+  const name = side < 0.5 ? 0 : kind < 0.5 ? 1 : kind < 1.5 ? 4 : kind < 2.5 ? 6 : 7
   const m = floor(numeral + 0.5)
   if (isSign > 0.5) {
-    cap = isClock ? (isTwelve && !isDate ? (j > -0.5 && j < 0.5 ? (whole > 11.5 ? LETTER_P : LETTER_A) : j > 0.5 && j < 1.5 ? LETTER_M : BLANK) : BLANK)
+    cap = isClock && isMoney ? (j > -0.5 && j < 0.5 ? DOLLAR : BLANK) : isClock ? (isTwelve && !isDate ? (j > -0.5 && j < 0.5 ? (whole > 11.5 ? LETTER_P : LETTER_A) : j > 0.5 && j < 1.5 ? LETTER_M : BLANK) : BLANK)
       : known > 0.5 && !isPacking && j > -0.5 && j < 0.5 ? PERCENT : BLANK
   } else if (q.y < -0.2 && j > -0.5 && row > -0.5 && row < 2.5) {
     const c = digits(m)
     // Which word the line holds, and where in the line it starts.
     const isFree = side < 0.5 && row > 0.5 && row < 1.5
-    const word = row < 0.5 ? (isClock ? 3 : name) : isFree ? 2 : row < 1.5 ? (isClock ? name : 3) : 4
+    const word = row < 0.5 ? (isClock && !isMoney ? 3 : name) : isFree ? 2 : row < 1.5 ? (isClock ? name : 3) : 4
     const from = isFree ? c + 2 : 0
     // The number of a later line stands where the word ends.
     const wordLong = letter(word, 4) > 60 ? 5 : letter(word, 5) > 60 ? 6 : letter(word, 6) > 60 ? 7 : letter(word, 7) > 60 ? 8 : 10
@@ -201,7 +206,7 @@ const instruments = shapes({ count: 4, instances: 2, draw: 'strip', into: PIX, c
   // Compacting is done: a last bright breath behind the figure.
   light = vec3(light + hue * (side < 0.5 ? 0.5 * doneAt(0.25) * exp(-1 * length(vec2(q.x - 0.9, q.y - 0.5)) * 1.8) : 0))
   // A little night behind the words, so that no sky washes them out. It reaches as far as the line with the reset time.
-  const extra = isClock ? 0.5 : isFine && side > 0.5 && !isWeek ? max(((isTwelve ? 164 : 140) / em - 2.5) * 0.5, 0) : 0
+  const extra = isClock ? 0.5 : isFine && side > 0.5 && kind < 0.5 ? max(((isTwelve ? 164 : 140) / em - 2.5) * 0.5, 0) : 0
   const shade = SHADE * smoothstep(2.1, 0.5, abs(q.x - (isClock ? 1.75 : 1.2 + extra)) - extra) * smoothstep(isFine ? (side > 0.5 ? -104 : -84) : -58, isFine ? -44 : -20, at.y - foot.y) * smoothstep(1.8, 0.7, q.y)
   const paint = small < 0.5 ? vec3(mix(ink, vec3(1), 0.3)) : vec3(mix(vec3(0.81, 0.88, 0.96), hue, row > 0.5 ? 0.12 : 0) * (row > 0.5 ? 0.9 + 0.1 * near : 1))
   return vec4(light * (1 - word) + NIGHT * shade * (1 - word) * (1 - min(loop, 1)) + paint * word, 1 - (1 - word) * (1 - shade) * (1 - face.w))

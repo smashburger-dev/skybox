@@ -8,8 +8,9 @@ import {
 // What the mod sends. Percentages below zero mean "not known yet". `free` is thousands of tokens. `reset` is the time of day in
 // minutes, or from 2000 up a date, 40 times its first number plus its second. `work` is 1 while Claude works and -1 while it
 // waits for the person. `pack` is 1 while it compacts the conversation, 2 while the limit is used up, 3 when it has just been
-// filled again. `lang` picks the words; 7 more means a clock of twelve hours, 14 more that the week is the limit shown.
-const live = values({ ctx: [-10, 100], five: [-10, 100], week: [-10, 100], free: [0, 1023], reset: [-10, 3300], work: [-1, 1], pack: [0, 3], lang: [0, 27] })
+// filled again. `lang` picks the words; 7 more means a clock of twelve hours, 14 more that the week is the limit shown,
+// 28 a spending limit, 42 that there is none. Then `reset` holds what the session has cost, in cents and from 10000 on.
+const live = values({ ctx: [-10, 100], five: [-10, 100], week: [-10, 100], free: [0, 1023], reset: [-10, 1010000], work: [-1, 1], pack: [0, 3], lang: [0, 55] })
 
 const busy = (): number => max(live.work, 0)
 const asking = (): number => max(-1 * live.work, 0)
@@ -875,36 +876,41 @@ const STROKES = table([
 ])
 const SPANS = 26
 // The small capitals, 5 by 7 pixels: four rows from the foot up, then three; five bits a row, the left pixel lowest.
-// In order: 0 1 2 3 4 5 6 7 8 9 - % : A B C D E F G H I K L M N P R S T U V W X
+// In order: 0 1 2 3 4 5 6 7 8 9 - % : $ A B C D E F G H I K L M N P R S T U V W X
 const FONT = table([
   [575022, 14897], [135310, 4292], [395327, 14896], [410158, 14896], [326920, 8586], [541230, 31791],
   [509486, 14369], [266372, 32264], [476718, 14897], [999950, 14897], [458752, 0], [133945, 20072],
-  [4224, 132], [1033777, 14897], [509487, 15921], [34350, 14881], [575023, 15921], [492607, 31777],
-  [492577, 31777], [968238, 14881], [1033777, 17969], [135310, 14468], [103729, 17701], [33855, 1057],
-  [706097, 18293], [714545, 18035], [492577, 15921], [496945, 15921], [475663, 30753], [135300, 31876],
-  [575022, 17969], [574788, 17969], [710513, 17969], [141873, 17962],
+  [4224, 132], [479716, 5061], [1033777, 14897], [509487, 15921], [34350, 14881], [575023, 15921],
+  [492607, 31777], [492577, 31777], [968238, 14881], [1033777, 17969], [135310, 14468], [103729, 17701],
+  [33855, 1057], [706097, 18293], [714545, 18035], [492577, 15921], [496945, 15921], [475663, 30753],
+  [135300, 31876], [575022, 17969], [574788, 17969], [710513, 17969], [141873, 17962],
 ])
-// The words, four letters to a number, six bits each, 0 for none: WEEK, WOCHE, SEMAINE, SEMANA, SETTIMANA, RESET, FREE, FREI, LIBRE, LIBERI, LIVRE, OVER, CONTEXT, KONTEXT, CONTEXTE, CONTEXTO, CONTESTO, 5 HOURS, 5 STUNDEN, 5 HEURES, 5 HORAS, 5 ORE, 5 UUR, COMPACTING, KOMPAKTION, COMPACTAGE, COMPACTANDO, COMPATTANDO, COMPACTEREN.
-// After them, two rows a language say which of them it takes: context, hours, free, then reset, week, compacting.
+// The words, four letters to a number, six bits each, 0 for none: WEEK, WOCHE, SEMAINE, SEMANA, SETTIMANA, RESET, FREE, FREI, LIBRE, LIBERI, LIVRE, OVER, CONTEXT, KONTEXT, CONTEXTE, CONTEXTO, CONTESTO, 5 HOURS, 5 STUNDEN, 5 HEURES, 5 HORAS, 5 ORE, 5 UUR, COMPACTING, KOMPAKTION, COMPACTAGE, COMPACTANDO, COMPATTANDO, COMPACTEREN, BUDGET, LIMITE, SESSION, SESION, SESSIONE, SESSAO, SESSIE.
+// After them, three rows a language say which of them it takes: context, hours, free, then reset, week, compacting, then spending
+// limit and session.
 const WORDS = table([
-  [6104225, 0, 0], [5570657, 18, 0], [3773597, 75414, 0], [3773597, 922, 0], [7988381, 6874710, 14],
-  [4838556, 30, 0], [4794131, 0, 0], [5842707, 0, 0], [7402904, 18, 0], [4781464, 1436, 0],
-  [7472536, 18, 0], [7415809, 0, 0], [7970896, 125074, 0], [7970903, 125074, 0], [7970896, 4843666, 0],
-  [7970896, 387218, 0], [7970896, 386898, 0], [348166, 120607, 0], [7983110, 4789919, 26], [4804614, 7677727, 0],
-  [348166, 119708, 0], [7344134, 18, 0], [8253446, 28, 0], [7180368, 5891086, 1306], [7180375, 5891534, 1665],
-  [7180368, 3793934, 1172], [7180368, 3793934, 5210], [7180368, 3794830, 5210], [7180368, 4842510, 107676], [12, 17, 6],
-  [5, 0, 23], [13, 18, 7], [5, 1, 24], [14, 19, 8], [5, 2, 25],
-  [15, 20, 8], [5, 3, 26], [16, 21, 9], [5, 4, 27], [15, 20, 10],
-  [5, 3, 26], [12, 22, 11], [5, 0, 28],
+  [6370530, 0, 0], [5836898, 19, 0], [4039902, 79575, 0], [4039902, 987, 0], [8254686, 7141015, 15],
+  [5104861, 31, 0], [5060436, 0, 0], [6109012, 0, 0], [7669209, 19, 0], [5047769, 1501, 0],
+  [7738841, 19, 0], [7682113, 0, 0], [8237137, 129235, 0], [8237144, 129235, 0], [8237137, 5109971, 0],
+  [8237137, 391379, 0], [8237137, 391059, 0], [352262, 124768, 0], [8249350, 5056224, 27], [5070854, 7944032, 0],
+  [352262, 123869, 0], [7606278, 19, 0], [8519686, 29, 0], [7446609, 6157391, 1371], [7446616, 6157839, 1729],
+  [7446609, 4060239, 1237], [7446609, 4060239, 5275], [7446609, 4061135, 5275], [7446609, 5108815, 111837], [5580816, 2003, 0],
+  [6137305, 1247, 0], [7988446, 110679, 0], [6153438, 1729, 0], [7988446, 5091415, 0], [7988446, 79, 0],
+  [7988446, 1239, 0], [12, 17, 6], [5, 0, 23], [29, 31, 31], [13, 18, 7],
+  [5, 1, 24], [29, 31, 31], [14, 19, 8], [5, 2, 25], [29, 31, 31],
+  [15, 20, 8], [5, 3, 26], [30, 32, 32], [16, 21, 9], [5, 4, 27],
+  [29, 33, 33], [15, 20, 10], [5, 3, 26], [30, 34, 34], [12, 22, 11],
+  [5, 0, 28], [29, 35, 35],
 ])
-const LEXICON = 29
+const LEXICON = 36
 const DASH = 10
 const PERCENT = 11
 const COLON = 12
-const LETTER_K = 22
-const LETTER_A = 13
-const LETTER_M = 24
-const LETTER_P = 26
+const DOLLAR = 13
+const LETTER_K = 23
+const LETTER_A = 14
+const LETTER_M = 25
+const LETTER_P = 27
 const BLANK = 63
 
 // The large figures, four a row, three rows. A figure's cell runs from -0.2 to 0.8 em across and -0.21 to 1.21 em up.
@@ -948,7 +954,7 @@ const capital = (id: number, x: number, y: number): number => {
 }
 // The letter at place j of a word of the person's language.
 const letter = (word: number, j: number): number => {
-  const row = WORDS.at(LEXICON + mod(floor(live.lang + 0.5), 7) * 2 + (word > 2.5 ? 1 : 0))
+  const row = WORDS.at(LEXICON + mod(floor(live.lang + 0.5), 7) * 3 + floor(word / 3 + 0.01))
   const at = mod(word, 3)
   const w = WORDS.at(at < 0.5 ? row.x : at < 1.5 ? row.y : row.z)
   const k = mod(j, 4)
@@ -985,8 +991,9 @@ const instruments = shapes({ count: 4, instances: 2, draw: 'strip', into: PIX, c
   const wide = max(g.y - g.x, 1)
   // How near a pointer is, which brings out the finer print and the marks.
   let near = 0
-  // What the figure shows: 0 the level, 1 the lying eight, 2 the time at which a used-up limit is filled again.
-  const mode = i < 0.5 ? (live.pack > 0.5 && live.pack < 1.5 ? 1 : 0) : live.pack > 1.5 && live.pack < 2.5 && live.reset > -1 ? 2 : 0
+  // What the figure shows: 0 the level, 1 the lying eight, 2 the time at which a used-up limit is filled again,
+  // or a sum of money.
+  const mode = i < 0.5 ? (live.pack > 0.5 && live.pack < 1.5 ? 1 : 0) : live.reset > 9999 || live.pack > 1.5 && live.pack < 2.5 && live.reset > -1 ? 2 : 0
   for (const f of pointers) {
     const u = (f.at.x - g.x) / wide
     near = max(near, smoothstep(-0.15, 0, u) * smoothstep(1.15, 1, u) * smoothstep(0.6, 0.66, f.at.y / size.y) * smoothstep(0.5, 0, f.gone) * smoothstep(0, 0.25, f.age))
@@ -1021,20 +1028,24 @@ const instruments = shapes({ count: 4, instances: 2, draw: 'strip', into: PIX, c
   // The words, under the dial: the figure, its name, and in a wide window what is left. A place lies on one glyph at
   // most, so find which, and look once.
   // The time: two numbers with a mark between them. As a date the mark is a dot, or a stroke where the month comes first.
-  const isDate = live.reset > 1999
+  // A sum of money is written the same way: dollars, a dot and cents, which it leaves out from a hundred dollars on.
+  const isMoney = live.reset > 9999
+  const isDate = live.reset > 1999 && !isMoney
   const isTwelve = mod(floor(live.lang / 7 + 0.01), 2) > 0.5
-  const isWeek = live.lang > 13.5
-  const raw = isDate ? live.reset - 2000 : max(live.reset, 0)
-  const whole = floor(raw / (isDate ? 40 : 60) + 0.001)
-  const one = isTwelve && !isDate ? mod(whole + 11, 12) + 1 : whole
-  const two = raw - whole * (isDate ? 40 : 60)
-  const ones = isTwelve || isDate ? digits(one) : 2
+  const kind = floor(live.lang / 14 + 0.01)
+  const raw = isMoney ? live.reset - 10000 : isDate ? live.reset - 2000 : max(live.reset, 0)
+  const base = isMoney ? 100 : isDate ? 40 : 60
+  const whole = floor(raw / base + 0.001)
+  const isBig = isMoney && whole > 99.5
+  const one = isTwelve && !isDate && !isMoney ? mod(whole + 11, 12) + 1 : isBig ? floor(raw / base + 0.501) : whole
+  const two = raw - whole * base
+  const ones = isTwelve || isDate || isMoney ? digits(one) : 2
   const em = floor(emOf(g) / CELL) * CELL
   const foot = snap(vec2(g.x + 2, g.z - 0.034 * size.y - em * 1.06))
   const q = vec2((at - foot) / em)
   const n = floor(clamp(level, 0, 100) + 0.5)
   const count = known > 0.5 ? digits(n) : 1
-  const broad = isClock ? (ones + 2) * 0.78 + 0.34 : count * 0.78
+  const broad = isBig ? ones * 0.78 : isClock ? (ones + 2) * 0.78 + 0.34 : count * 0.78
   let mark = 9
   let id = BLANK
   let on = q
@@ -1047,8 +1058,8 @@ const instruments = shapes({ count: 4, instances: 2, draw: 'strip', into: PIX, c
       const isMark = i >= ones && q.x + 0.09 < from
       const m = vec2(q.x - ones * 0.78 - 0.07, q.y)
       if (isMark) {
-        mark = isDate ? (isTwelve ? toLine(m, vec2(-0.08, 0), vec2(0.1, 1)) : length(vec2(m.x, m.y - 0.04))) : min(length(vec2(m.x, m.y - 0.26)), length(vec2(m.x, m.y - 0.72)))
-      } else if (k > -0.5 && k < (i < ones ? ones : 2)) {
+        mark = isBig ? 9 : isMoney ? length(vec2(m.x, m.y - 0.04)) : isDate ? (isTwelve ? toLine(m, vec2(-0.08, 0), vec2(0.1, 1)) : length(vec2(m.x, m.y - 0.04))) : min(length(vec2(m.x, m.y - 0.26)), length(vec2(m.x, m.y - 0.72)))
+      } else if (k > -0.5 && k < (i < ones ? ones : isBig ? 0 : 2)) {
         id = i < ones ? digit(one, ones - 1 - k) : digit(two, 1 - k)
         on = vec2(q.x - (i < ones ? 0 : from) - k * 0.78, q.y)
       }
@@ -1067,17 +1078,17 @@ const instruments = shapes({ count: 4, instances: 2, draw: 'strip', into: PIX, c
   let cap = BLANK
   // In a narrow window the finer lines wait for the pointer.
   const isFine = g.w > 0.45 || near > 0.4
-  const numeral = row < 1.5 ? (side < 0.5 ? live.free : isClock ? 100 : live.reset) : live.week
-  const name = side < 0.5 ? 0 : isWeek ? 4 : 1
+  const numeral = row < 1.5 ? (side < 0.5 ? live.free : isMoney ? -1 : isClock ? 100 : live.reset) : live.week
+  const name = side < 0.5 ? 0 : kind < 0.5 ? 1 : kind < 1.5 ? 4 : kind < 2.5 ? 6 : 7
   const m = floor(numeral + 0.5)
   if (isSign > 0.5) {
-    cap = isClock ? (isTwelve && !isDate ? (j > -0.5 && j < 0.5 ? (whole > 11.5 ? LETTER_P : LETTER_A) : j > 0.5 && j < 1.5 ? LETTER_M : BLANK) : BLANK)
+    cap = isClock && isMoney ? (j > -0.5 && j < 0.5 ? DOLLAR : BLANK) : isClock ? (isTwelve && !isDate ? (j > -0.5 && j < 0.5 ? (whole > 11.5 ? LETTER_P : LETTER_A) : j > 0.5 && j < 1.5 ? LETTER_M : BLANK) : BLANK)
       : known > 0.5 && !isPacking && j > -0.5 && j < 0.5 ? PERCENT : BLANK
   } else if (q.y < -0.2 && j > -0.5 && row > -0.5 && row < 2.5) {
     const c = digits(m)
     // Which word the line holds, and where in the line it starts.
     const isFree = side < 0.5 && row > 0.5 && row < 1.5
-    const word = row < 0.5 ? (isClock ? 3 : name) : isFree ? 2 : row < 1.5 ? (isClock ? name : 3) : 4
+    const word = row < 0.5 ? (isClock && !isMoney ? 3 : name) : isFree ? 2 : row < 1.5 ? (isClock ? name : 3) : 4
     const from = isFree ? c + 2 : 0
     // The number of a later line stands where the word ends.
     const wordLong = letter(word, 4) > 60 ? 5 : letter(word, 5) > 60 ? 6 : letter(word, 6) > 60 ? 7 : letter(word, 7) > 60 ? 8 : 10
@@ -1106,7 +1117,7 @@ const instruments = shapes({ count: 4, instances: 2, draw: 'strip', into: PIX, c
   // Compacting is done: a last bright breath behind the figure.
   light = vec3(light + hue * (side < 0.5 ? 0.5 * doneAt(0.25) * exp(-1 * length(vec2(q.x - 0.9, q.y - 0.5)) * 1.8) : 0))
   // A little night behind the words, so that no sky washes them out. It reaches as far as the line with the reset time.
-  const extra = isClock ? 0.5 : isFine && side > 0.5 && !isWeek ? max(((isTwelve ? 164 : 140) / em - 2.5) * 0.5, 0) : 0
+  const extra = isClock ? 0.5 : isFine && side > 0.5 && kind < 0.5 ? max(((isTwelve ? 164 : 140) / em - 2.5) * 0.5, 0) : 0
   const shade = SHADE * smoothstep(2.1, 0.5, abs(q.x - (isClock ? 1.75 : 1.2 + extra)) - extra) * smoothstep(isFine ? (side > 0.5 ? -104 : -84) : -58, isFine ? -44 : -20, at.y - foot.y) * smoothstep(1.8, 0.7, q.y)
   const paint = small < 0.5 ? vec3(mix(ink, vec3(1), 0.3)) : vec3(mix(vec3(0.81, 0.88, 0.96), hue, row > 0.5 ? 0.12 : 0) * (row > 0.5 ? 0.9 + 0.1 * near : 1))
   return vec4(light * (1 - word) + NIGHT * shade * (1 - word) * (1 - min(loop, 1)) + paint * word, 1 - (1 - word) * (1 - shade) * (1 - face.w))

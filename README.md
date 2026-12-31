@@ -133,7 +133,7 @@ You don't have to wait for a limit to see this: `/skybox demo` plays all three.
 | In the sky | What it means |
 | --- | --- |
 | Left gauge | Context used, and how many tokens are left |
-| Right gauge | The 5-hour limit, the time of its reset, and the week |
+| Right gauge | The 5-hour limit, the time of its reset, and the week. Without a 5-hour limit: the week, a spending limit, or the session's cost |
 | Right gauge in white | The limit is used up. The clock time is when it fills again |
 | Warm colors | A gauge is getting full |
 | Gold, breathing | Claude waits for you: a permission or a question |
@@ -142,7 +142,7 @@ You don't have to wait for a limit to see this: `/skybox demo` plays all three.
 <img src="docs/compacting.gif" width="600" alt="While the conversation is compacted, a light runs along an infinity sign where the percentage stood">
 
 - **It counts to your own limit.** If you set auto-compact to 400k, the gauge is full at 400k, not at the size of the model's window.
-- **It follows your plan.** The right gauge shows the 5-hour limit if Claude Code reports one, and the weekly limit if not.
+- **It follows your plan.** The right gauge shows the 5-hour limit if Claude Code reports one. Without one, as on Ultra, it shows the weekly limit. Behind a company gateway with a spending limit it shows how much of that is used. If there is no limit at all, as on Enterprise plans billed by usage or with an API key, it shows what the session has cost so far, once the first answer is in. Costs are Claude Code's estimate, not the bill.
 - **It uses your clock.** A reset reads 14:30 or 2:30 PM, as your system writes it. If it is more than a day away, you see the date.
 - **It fits the window.** The gauges move aside for the pinned sidebar and shrink in a narrow window.
 - **It keeps text readable.** The scene grows darker behind the conversation and stays bright around it.
