@@ -1,7 +1,9 @@
 // The small capitals of the still scenes, 5 by 7 pixels each: a row a word, from the top.
 export const LETTERS: Readonly<Record<string, string>> = {
+  '$': '..#.. .#### #.#.. .###. ..#.# ####. ..#..',
   '%': '##..# ##..# ...#. ..#.. .#... #..## #..##',
   '-': '..... ..... ..... .###. ..... ..... .....',
+  '.': '..... ..... ..... ..... ..... ..... ..#..',
   '0': '.###. #...# #...# #...# #...# #...# .###.',
   '1': '..#.. .##.. ..#.. ..#.. ..#.. ..#.. .###.',
   '2': '.###. #...# ....# ..##. .#... #.... #####',
@@ -38,13 +40,13 @@ export const LETTERS: Readonly<Record<string, string>> = {
   'X': '#...# #...# .#.#. ..#.. .#.#. #...# #...#',
 }
 
-// What stands under the instruments: context, five hours, free, reset, week.
+// What stands under the instruments: context, five hours, free, reset, week, spending limit, the session's cost.
 export const LABELS = {
-  en: ['CONTEXT', '5 HOURS', 'FREE', 'RESET', 'WEEK'],
-  de: ['KONTEXT', '5 STUNDEN', 'FREI', 'RESET', 'WOCHE'],
-  fr: ['CONTEXTE', '5 HEURES', 'LIBRE', 'RESET', 'SEMAINE'],
-  es: ['CONTEXTO', '5 HORAS', 'LIBRE', 'RESET', 'SEMANA'],
-  it: ['CONTESTO', '5 ORE', 'LIBERI', 'RESET', 'SETTIMANA'],
-  pt: ['CONTEXTO', '5 HORAS', 'LIVRE', 'RESET', 'SEMANA'],
-  nl: ['CONTEXT', '5 UUR', 'OVER', 'RESET', 'WEEK'],
+  en: ['CONTEXT', '5 HOURS', 'FREE', 'RESET', 'WEEK', 'BUDGET', 'SESSION'],
+  de: ['KONTEXT', '5 STUNDEN', 'FREI', 'RESET', 'WOCHE', 'BUDGET', 'SESSION'],
+  fr: ['CONTEXTE', '5 HEURES', 'LIBRE', 'RESET', 'SEMAINE', 'BUDGET', 'SESSION'],
+  es: ['CONTEXTO', '5 HORAS', 'LIBRE', 'RESET', 'SEMANA', 'LIMITE', 'SESION'],
+  it: ['CONTESTO', '5 ORE', 'LIBERI', 'RESET', 'SETTIMANA', 'BUDGET', 'SESSIONE'],
+  pt: ['CONTEXTO', '5 HORAS', 'LIVRE', 'RESET', 'SEMANA', 'LIMITE', 'SESSAO'],
+  nl: ['CONTEXT', '5 UUR', 'OVER', 'RESET', 'WEEK', 'BUDGET', 'SESSIE'],
 } as const

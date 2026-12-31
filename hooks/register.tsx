@@ -2,7 +2,7 @@ import type { EngineInterface, Register } from 'claude-code'
 
 import { type Rough, dials, roughDials, roughOf } from './dials.js'
 import { backdropOf, lookOf, titleOf } from './looks.js'
-import { type Compacted, type Clock, type Mood, type Readings, at, mainLimit, nextReset, readUsage, shaderValues, compactedTo, isAnswered } from './readings.js'
+import { type Compacted, type Clock, type Ledger, type Mood, type Readings, at, mainLimit, nextReset, readUsage, shaderValues, compactedTo, isAnswered, tally } from './readings.js'
 import * as fuji from './stills/fuji.js'
 import * as malibu from './stills/malibu.js'
 import * as newyork from './stills/newyork.js'
@@ -54,7 +54,7 @@ function stillOf(id: SceneId, now: number): string {
     still.due = undefined
     return still.svg
   }
-  if (rough.context === undefined || rough.limit === undefined && next.limit !== undefined) {
+  if (rough.context === undefined || rough.limit === undefined && next.limit !== undefined || rough.kind !== next.kind) {
     return draw(id, next, now)
   }
   still.due ??= now
@@ -138,12 +138,15 @@ async function feel($: EngineInterface, change: Partial<Mood>): Promise<void> {
 
 // After a compaction the app goes on naming the size its last answer was given over, until there is a new one. An estimate stands in.
 let compacted: Compacted | undefined
-async function takeUsage($: EngineInterface, usage: Parameters<typeof readUsage>[0]): Promise<void> {
+let ledger: Ledger = { hasLimits: false }
+async function takeUsage($: EngineInterface, usage: Parameters<typeof readUsage>[0] & Parameters<typeof tally>[1]): Promise<void> {
+  const { ledger: counted, cost } = tally(ledger, usage)
+  ledger = counted
   if (compacted !== undefined && isAnswered(usage.context, compacted)) {
     compacted = undefined
   }
   const context = compacted === undefined ? usage.context : { window: usage.context.window, tokens: compacted.tokens }
-  await take($, readUsage({ context, rateLimits: usage.rateLimits }, limit))
+  await take($, { ...readUsage({ context, rateLimits: usage.rateLimits }, limit), ...(cost === undefined ? {} : { cost }) })
 }
 
 // Without the breakdown the call is free. The app tells of new readings only at the end of a turn, and a turn may last an hour.
@@ -175,7 +178,7 @@ async function take($: EngineInterface, next: Readings): Promise<void> {
   const isHeld = next.fiveHour === undefined && (readings.fiveHour?.resetsAt ?? 0) > now
   readings = isHeld ? { ...next, fiveHour: readings.fiveHour } : next
   const after = mainLimit(at(readings, now))
-  const isSame = before.isWeek === after.isWeek || (before.limit?.used ?? 0) >= 100
+  const isSame = before.kind === after.kind || (before.limit?.used ?? 0) >= 100
   if (isSame && before.limit !== undefined && after.limit !== undefined && before.limit.used >= 10 && after.limit.used < before.limit.used - 9) {
     void celebrate($)
   }

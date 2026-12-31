@@ -1,4 +1,4 @@
-import type { SessionContextBreakdown, SessionContextUsage, SessionRateLimit } from 'claude-code'
+import type { SessionContextBreakdown, SessionContextUsage, SessionCost, SessionRateLimit } from 'claude-code'
 
 /** One limit of the plan: how much of it is used, in percent, and when it is filled again, in milliseconds since 1970. */
 export type Limit = { used: number; resetsAt?: number }
@@ -11,6 +11,10 @@ export type Readings = {
   free?: number
   fiveHour?: Limit
   week?: Limit
+  /** A spending limit, which a company sets in place of the two windows. It is an estimate of Claude Code's. */
+  spend?: Limit
+  /** What the session has cost so far, in US dollars: only for an account that has no limit at all. */
+  cost?: number
 }
 
 /** What Claude is doing, as far as the scene shows it. `isFresh` is true for a moment after a limit was filled again. */
@@ -36,13 +40,30 @@ export function readUsage(usage: { context: SessionContextUsage; rateLimits: rea
   const room = limit !== undefined && limit > 0 ? Math.min(limit, window > 0 ? window : limit) : window
   const fiveHour = limitOf(usage.rateLimits, 'five_hour')
   const week = limitOf(usage.rateLimits, 'seven_day')
+  const spend = limitOf(usage.rateLimits, 'spend_limit')
   const share = tokens !== undefined && room > 0 ? (tokens / room) * 100 : whole
   return {
     ...(share === undefined ? {} : { context: percent(share) }),
     ...(tokens === undefined ? {} : { free: Math.max(0, room - tokens) }),
     ...(fiveHour === undefined ? {} : { fiveHour }),
     ...(week === undefined ? {} : { week }),
+    ...(spend === undefined ? {} : { spend }),
   }
+}
+
+/** What tells an account without limits from one whose limits are not known yet: the cost when first seen, and whether a limit ever was. */
+export type Ledger = { base?: number; hasLimits: boolean }
+
+/** Limits come with an answer, and so does its cost. So a cost that has grown while no limit came along means that there is none. */
+export function tally(ledger: Ledger, usage: { rateLimits: readonly SessionRateLimit[]; cost?: SessionCost }): { ledger: Ledger; cost?: number } {
+  const usd = usage.cost?.usd
+  const hasLimits = ledger.hasLimits || usage.rateLimits.length > 0
+  if (usd === undefined) {
+    return { ledger: { ...ledger, hasLimits } }
+  }
+  // After /clear the cost starts over.
+  const base = Math.min(ledger.base ?? usd, usd)
+  return { ledger: { base, hasLimits }, ...(!hasLimits && usd > base ? { cost: usd } : {}) }
 }
 
 /** A compaction no answer has come after yet: the size the app still names, and the estimate that stands in for it. */
@@ -70,22 +91,42 @@ const filled = (limit: Limit | undefined, now: number): Limit | undefined =>
 
 /** The readings at a moment: a limit whose end has passed is filled again. */
 export function at(readings: Readings, now: number): Readings {
-  const { fiveHour, week, ...rest } = readings
-  const [hours, days] = [filled(fiveHour, now), filled(week, now)]
-  return { ...rest, ...(hours === undefined ? {} : { fiveHour: hours }), ...(days === undefined ? {} : { week: days }) }
+  const { fiveHour, week, spend, ...rest } = readings
+  const [hours, days, money] = [filled(fiveHour, now), filled(week, now), filled(spend, now)]
+  return {
+    ...rest,
+    ...(hours === undefined ? {} : { fiveHour: hours }),
+    ...(days === undefined ? {} : { week: days }),
+    ...(money === undefined ? {} : { spend: money }),
+  }
 }
 
-/** The limit the right instrument shows, and whether that is the week: on a plan without a five-hour window, or once the week is used up. */
-export function mainLimit(readings: Readings): { limit?: Limit; isWeek: boolean } {
-  const { fiveHour, week } = readings
-  const isWeek = week !== undefined && (fiveHour === undefined || week.used >= 100)
-  const limit = isWeek ? week : fiveHour
-  return { ...(limit === undefined ? {} : { limit }), isWeek }
+/** What the right instrument can show. The shader counts them in this order. */
+export const KINDS = ['hours', 'week', 'spend', 'cost'] as const
+export type Kind = (typeof KINDS)[number]
+
+/**
+ * What the right instrument shows: the five hours; the week on a plan without them, or once the week is used up; a spending limit
+ * in the same way; and for an account without any limit what the session has cost.
+ */
+export function mainLimit(readings: Readings): { limit?: Limit; kind: Kind } {
+  const { fiveHour, week, spend, cost } = readings
+  const isSpent = (limit?: Limit): boolean => limit !== undefined && limit.used >= 100
+  if (spend !== undefined && (isSpent(spend) || fiveHour === undefined && week === undefined)) {
+    return { limit: spend, kind: 'spend' }
+  }
+  if (week !== undefined && (isSpent(week) || fiveHour === undefined)) {
+    return { limit: week, kind: 'week' }
+  }
+  return fiveHour === undefined ? { kind: cost === undefined ? 'hours' : 'cost' } : { limit: fiveHour, kind: 'hours' }
 }
+
+/** Dollars as they are written: with cents as long as there is room for them. */
+export const costText = (usd: number): string => (usd < 99.995 ? `$${usd.toFixed(2)}` : `$${Math.round(usd)}`)
 
 /** When the next limit is filled again, if one that has been used is known to be. */
 export function nextReset(readings: Readings, now: number): number | undefined {
-  const times = [readings.fiveHour, readings.week].flatMap(one => (one?.resetsAt !== undefined && one.resetsAt > now ? [one.resetsAt] : []))
+  const times = [readings.fiveHour, readings.week, readings.spend].flatMap(one => (one?.resetsAt !== undefined && one.resetsAt > now ? [one.resetsAt] : []))
   return times.length === 0 ? undefined : Math.min(...times)
 }
 
@@ -115,17 +156,20 @@ export function resetText(resetsAt: number, now: number, clock: Clock): string {
 /** The numbers every scene's shader takes; the kit's head says what they mean. Below zero means not known. */
 export function shaderValues(readings: Readings, now: number, mood: Mood, lang: number, clock: Clock) {
   const current = at(readings, now)
-  const { limit, isWeek } = mainLimit(current)
+  const { limit, kind } = mainLimit(current)
+  const isCost = kind === 'cost' && current.cost !== undefined
   const isSpent = limit !== undefined && limit.used >= 100
   const parts = limit?.resetsAt === undefined ? undefined : resetParts(limit.resetsAt, now, clock)
   return {
     ctx: current.context === undefined ? -10 : Math.round(current.context),
-    five: limit === undefined ? -10 : whole(limit.used),
-    week: current.week === undefined || isWeek ? -10 : Math.round(current.week.used),
+    // An account without a limit has used none of one: its gauge is there, and empty.
+    five: isCost ? 0 : limit === undefined ? -10 : whole(limit.used),
+    week: current.week === undefined || kind === 'week' ? -10 : Math.round(current.week.used),
     free: Math.min(1023, Math.round((current.free ?? 0) / 1000)),
-    reset: parts === undefined ? -10 : parts.isDate ? 2000 + parts.first * 40 + parts.second : parts.first * 60 + parts.second,
+    // From 10000 on it is no time but a sum, in cents.
+    reset: isCost ? 10_000 + Math.min(999_900, Math.round((current.cost ?? 0) * 100)) : parts === undefined ? -10 : parts.isDate ? 2000 + parts.first * 40 + parts.second : parts.first * 60 + parts.second,
     work: mood.isAsking ? -1 : mood.isWorking ? 1 : 0,
     pack: mood.isPacking ? 1 : mood.isFresh ? 3 : isSpent ? 2 : 0,
-    lang: lang + (clock.isTwelve ? 7 : 0) + (isWeek ? 14 : 0),
+    lang: lang + (clock.isTwelve ? 7 : 0) + KINDS.indexOf(kind) * 14,
   }
 }
